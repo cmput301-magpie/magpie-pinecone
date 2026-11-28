@@ -1,29 +1,34 @@
 package com.example.magpie_pinecone.backend.notificationClasses
 
-import com.example.magpie_pinecone.backend.entrantClasses.Entrant
-import com.example.magpie_pinecone.backend.lotteryClasses.Lottery
-import com.example.magpie_pinecone.backend.ownerClasses.Owner
 import java.util.Date
+import java.util.UUID
 
 /**
- * Stores the data associated with a notification.
+ * Stores one entrant's delivery of an owner's waitlist notification.
  *
- * @property id The unique id of this notification
- * @property message The message associated with this notification.
- * @property sentAt The date this notification was sent.
- * @property sender The owner that sent this notification.
- * @property recipients The entrants that this notification was sent to.
- * @property lottery The lottery this notification was sent for.
- * @constructor Creates a Notification class
+ * @property sendId The ID shared by all deliveries from one send action.
+ * @property senderId The ID of the owner who sent the message.
+ * @property lotteryId The ID of the lottery whose waitlist was selected.
+ * @property recipientId The ID of the entrant receiving this delivery.
+ * @property message The message entered by the owner.
+ * @property sentAt The server-assigned time, available after persistence.
  */
-
-
-class Notification(
-    var id: String = "",
-    var message: String = "",
-    var sentAt: Date? = null,
-    var sender: Owner = Owner(),
-    var recipients: MutableList<Entrant> = mutableListOf<Entrant>(),
-    var lottery: Lottery = Lottery()
+data class Notification(
+    val sendId: UUID,
+    val senderId: String,
+    val lotteryId: String,
+    val recipientId: String,
+    val message: String,
+    val sentAt: Date? = null
 ) {
+    init {
+        require(senderId.isNotBlank()) { "Sender ID is required" }
+        require(lotteryId.isNotBlank()) { "Lottery ID is required" }
+        require(recipientId.isNotBlank()) { "Recipient ID is required" }
+        require(message.isNotBlank()) { "Notification message is required" }
+    }
+
+    /** Retrying the same send for the same entrant targets the same document. */
+    val id: String
+        get() = "${sendId}_${recipientId}"
 }
