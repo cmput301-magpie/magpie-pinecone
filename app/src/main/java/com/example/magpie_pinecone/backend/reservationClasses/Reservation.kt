@@ -44,7 +44,7 @@ class Reservation(
     /**
      * Returns reservation details formatted for CSV
      */
-    fun getCSVDetails(): List<List<String?>> {
+    fun getCSVDetails(): List<List<String>> {
         val campsiteDB = CampsiteDB()
         val userDB = UserDB()
 
@@ -60,7 +60,7 @@ class Reservation(
 
         val rows = listOf(
             listOf("Entrant", "Owner", "Campsite", "StartDate", "EndDate", "NumGuests"),
-            listOf(
+            listOfNotNull(
                 entrant?.name,
                 owner?.name,
                 campsite?.name,
