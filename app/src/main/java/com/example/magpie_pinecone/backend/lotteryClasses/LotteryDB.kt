@@ -13,6 +13,10 @@ import com.google.firebase.firestore.toObject
 import kotlinx.coroutines.tasks.await
 import java.util.Date
 
+/*
+ * LotteryDB.kt handles Firestore reads and writes for lotteries, waitlists and winners.
+ */
+
 /**
  * Provides actions for interfacing with the lottery database and the lottery winners.
  */

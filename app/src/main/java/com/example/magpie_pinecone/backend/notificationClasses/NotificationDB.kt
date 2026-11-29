@@ -2,6 +2,7 @@ package com.example.magpie_pinecone.backend.notificationClasses
 
 import com.example.magpie_pinecone.backend.UserClasses.AccountType
 import com.example.magpie_pinecone.backend.UserClasses.allowsNotifications
+import com.google.firebase.firestore.DocumentSnapshot
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
@@ -47,20 +48,33 @@ class NotificationDB(
             .get(Source.SERVER)
             .await()
 
-        // Convert the stored Firestore fields back into Notification objects.
-        return snapshot.documents.map { document ->
-            Notification(
-                sendId = UUID.fromString(
-                    requireNotNull(document.getString("sendId"))
-                ),
-                senderId = requireNotNull(document.getString("senderId")),
-                lotteryId = requireNotNull(document.getString("lotteryId")),
-                recipientId = requireNotNull(document.getString("recipientId")),
-                title = document.getString("title") ?: "Notification",
-                message = requireNotNull(document.getString("message")),
-                sentAt = document.getDate("sentAt")
-            )
+        return snapshot.documents.map(::toNotification)
+    }
+
+    /** Reads the entrant's deliveries from the server. Retrieval and mapping errors reach the caller. */
+    suspend fun getReceivedNotifications(entrantId: String): List<Notification> {
+        require(entrantId.isNotBlank() && '/' !in entrantId) {
+            "A valid entrant ID is required"
         }
+
+        val snapshot = db.collection("notifications")
+            .whereEqualTo("recipientId", entrantId)
+            .get(Source.SERVER)
+            .await()
+
+        return snapshot.documents.map(::toNotification)
+    }
+
+    private fun toNotification(document: DocumentSnapshot): Notification {
+        return Notification(
+            sendId = UUID.fromString(requireNotNull(document.getString("sendId"))),
+            senderId = requireNotNull(document.getString("senderId")),
+            lotteryId = requireNotNull(document.getString("lotteryId")),
+            recipientId = requireNotNull(document.getString("recipientId")),
+            title = document.getString("title") ?: "Notification",
+            message = requireNotNull(document.getString("message")),
+            sentAt = document.getDate("sentAt")
+        )
     }
 
     /**
