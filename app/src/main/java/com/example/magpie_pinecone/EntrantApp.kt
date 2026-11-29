@@ -125,6 +125,7 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
     var resultTitle by remember { mutableStateOf("Campsite Reserved") }
     var resultMessage by remember { mutableStateOf("") }
     var resultCampsite by remember { mutableStateOf<Campsite?>(null) }  // Campsite shown on the result screen
+    var resultReservation by remember { mutableStateOf<Reservation?>(null) } // Reservation to be downloaded on result screen
 
     var campsiteToReserve by remember {
         mutableStateOf<Campsite?>(null)
