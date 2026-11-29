@@ -10,6 +10,13 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import java.util.UUID
 
+/*
+ * NotificationController.kt contains all relevant functions for coordinating notification delivery.
+ * It maintains the state of notification sending and handles retries.
+ * Application logic is kept here to separate it from the UI and database classes,
+ * following the MVC architecture.
+ */
+
 /**
  * Stores the confirmed results for one waitlist notification.
  *
@@ -65,10 +72,11 @@ class NotificationController(
 
     private var broadcast: Broadcast? = null
 
-    /** Stores the original send ID and the entrants still awaiting a confirmed outcome. */
+    /** Stores the original notification and the entrants still awaiting a confirmed outcome. */
     private class Broadcast(
         val ownerId: String,
         val lotteryId: String,
+        val title: String,
         val message: String
     ) {
         val sendId: UUID = UUID.randomUUID()
@@ -88,14 +96,25 @@ class NotificationController(
     /**
      * Starts one send action. A repeated submission uses the existing action until
      * the owner explicitly calls [reset] to compose another notification.
+     *
+     * @param ownerId The owner sending the notification.
+     * @param lotteryId The selected lottery.
+     * @param title The notification title.
+     * @param message The notification description.
      */
-    suspend fun send(ownerId: String, lotteryId: String, message: String) = whenAvailable {
+    suspend fun send(
+        ownerId: String,
+        lotteryId: String,
+        title: String,
+        message: String
+    ) = whenAvailable {
         if (broadcast != null) return@whenAvailable
 
         val reason = when {
             ownerId.isBlank() || '/' in ownerId -> "A valid owner ID is required"
             lotteryId.isBlank() || '/' in lotteryId -> "Select a lottery before sending"
-            message.isBlank() -> "Enter a notification message"
+            title.isBlank() -> "Enter a notification title"
+            message.isBlank() -> "Enter a notification description"
             else -> null
         }
         if (reason != null) {
@@ -103,7 +122,7 @@ class NotificationController(
             return@whenAvailable
         }
 
-        val request = Broadcast(ownerId, lotteryId, message.trim())
+        val request = Broadcast(ownerId, lotteryId, title.trim(), message.trim())
         broadcast = request
         runBroadcast(request)
     }
@@ -140,6 +159,7 @@ class NotificationController(
                     senderId = request.ownerId,
                     lotteryId = request.lotteryId,
                     recipientId = recipientId,
+                    title = request.title,
                     message = request.message
                 )
 

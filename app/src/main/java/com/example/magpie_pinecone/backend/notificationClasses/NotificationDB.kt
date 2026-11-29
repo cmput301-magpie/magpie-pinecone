@@ -6,6 +6,12 @@ import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 
 /** The outcome of checking or saving one entrant's delivery. */
+/*
+ * NotificationDB.kt contains all relevant functions for storing and retrieving notifications.
+ * Firestore transactions are used to check waitlist membership and notification
+ * preferences before saving a delivery.
+ * NotificationController handles the coordination of notification sending separately.
+ */
 enum class DeliveryResult {
     Created,
     AlreadyDelivered,
@@ -46,6 +52,7 @@ class NotificationDB(
             "senderId" to notification.senderId,
             "lotteryId" to notification.lotteryId,
             "recipientId" to notification.recipientId,
+            "title" to notification.title,
             "message" to notification.message
         )
 
