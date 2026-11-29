@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.magpie_pinecone.backend.campsiteClasses.CampsiteDB
+import com.example.magpie_pinecone.backend.reservationClasses.ReservationDB
 import com.example.magpie_pinecone.ui.components.PillButton
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
 import com.example.magpie_pinecone.ui.theme.DeclineRed
@@ -82,6 +83,7 @@ fun CampsiteReserveScreen(
 ) {
     var checked by remember { mutableStateOf(false) }   // Whether the rules box is ticked
     val campsiteDB = remember { CampsiteDB() }
+    val reservationDB = remember { ReservationDB() }
     var campsiteName by remember { mutableStateOf("Campsite") }
     var rules by remember { mutableStateOf("Loading rules...") }
     var availableDates by remember { mutableStateOf<List<Date>>(emptyList()) }
@@ -98,9 +100,29 @@ fun CampsiteReserveScreen(
             rules = campsite?.rulesAndPolicy?.ifBlank { null }
                 ?: "No rules provided for this campsite."
             availableDates = campsite?.availableDates ?: emptyList()
+            bookedDates = bookedDates + (campsite?.bookedDates ?: emptyList())
             isLoaded = true
         }
+
+        // The following code until val openDates is from Cursor with prompt "On reserve change the booked dates and available dates for that campsite 2026-11-29"
+        // Days covered by active reservations are booked too, including reservations made before booked dates were saved
+        reservationDB.getActiveReservationsByCampsite(campsiteId) { reservations ->
+            val reservedDays = mutableListOf<Date>()
+            reservations.forEach { reservation ->
+                val day = Calendar.getInstance().apply { time = reservation.startDate }
+                while (!day.time.after(reservation.endDate)) {
+                    reservedDays.add(day.time)
+                    day.add(Calendar.DAY_OF_YEAR, 1)
+                }
+            }
+            bookedDates = bookedDates + reservedDays
+        }
     }
+
+    // Booked days are left out of the available dates, so the calendar greys them out
+    val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val bookedDays = bookedDates.map { dayFormat.format(it) }.toSet()
+    val openDates = availableDates.filter { dayFormat.format(it) !in bookedDays }
 
     Column(
         modifier = Modifier
@@ -126,7 +148,7 @@ fun CampsiteReserveScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             ReserveDatePicker(
-                availableDates = availableDates,
+                availableDates = openDates,
                 onDateSelected = { start, end ->
                     selectedDateMillis = start
                     selectedEndDateMillis = end

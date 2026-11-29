@@ -431,6 +431,7 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                                 returnReservation = { resultReservation = it },
                             ) { success ->
                                 if (success) {
+                                    campsiteDB.bookDates(campsiteForReservation.ID, startDate, endDate)
                                     resultCampsite = campsiteForReservation   // Show this campsite on the result screen
                                     resultTitle = "Campsite Reserved"
                                     resultMessage =
