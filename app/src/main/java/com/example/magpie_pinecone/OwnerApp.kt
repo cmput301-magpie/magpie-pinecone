@@ -99,6 +99,7 @@ fun OwnerApp(androidId: String) {
     var campsiteForDates by remember { mutableStateOf<Campsite?>(null) }
     var campsiteReservations by remember { mutableStateOf<List<Reservation>>(emptyList()) }
     var campsites by remember { mutableStateOf<List<Campsite>>(emptyList()) }
+    var allCampsites by remember { mutableStateOf<List<Campsite>>(emptyList()) }
 
     // Reservation Variables
     var activeReservations by remember { mutableStateOf<List<Reservation>>(emptyList()) }
@@ -167,11 +168,13 @@ fun OwnerApp(androidId: String) {
                         ownerLotteries.forEach { lotteryDB.drawWinnersIfReady(it) }
                     }
                     campsiteDB.getCampsitesByOwner(ownerId = androidId) { campsites = it }
+                    campsiteDB.getAllCampsites { allCampsites = it }
                 }
 
                 OwnerHomeScreen(
                     lotteries = lotteries,
                     campsites = campsites,
+                    allCampsites = allCampsites,
                     onEditLottery = { lottery ->
                         lotteryToEdit = lottery
                         navController.navigate(route = EditLottery)
@@ -260,6 +263,7 @@ fun OwnerApp(androidId: String) {
                     isEdit = existing != null,
                     lottery = lottery,
                     availableCampsites = campsites,
+                    allCampsites = allCampsites,
                     onBack = { navController.popBackStack() },
                     onSubmit = { submitted ->
                         if (existing != null) {

@@ -17,7 +17,7 @@ import com.google.firebase.firestore.GeoPoint
  * @property rulesAndPolicy The rules and policy of this campsite.
  * @property availableDates The dates that are unbooked and are currently available to reserve.
  * @property bookedDates The dates that are booked and are currently unavailable to reserve.
- * @property owner The owner that owns this campsite.
+ * @property ownerId The owner that owns this campsite.
  * @property QRCode The QRCode that links to the campsite details screen associated with this campsite.
  * @property description The description of this campsite
  * @property amenities The amenities of this campsite
@@ -49,14 +49,27 @@ class Campsite(
     var ratingTotal: Int = 0,
     var ratingCount: Int = 0    // Number of reviews; rating = ratingTotal / ratingCount
 ) {
+    init{
+        if (availableDates.isEmpty() && bookedDates.isEmpty()) {
+            addAvailableDates()
+        }
+    }
+    // the following function was created using anthropic claude, "how to make a function add every day for the next 90 days using java util date and java util calendar", 2026-11-28
+    fun addAvailableDates(){
+        val calendar = Calendar.getInstance()
 
-    fun addAvailableDates(availableDates: List<Date>){
-        var calendar = Calendar.getInstance()
-        availableDates = availableDates.map{ date ->
-            calendar = date
-            calendar.add(Calendar.DAY_OF_YEAR, 90)
-            calendar.time
+        // Strip the time so every Date is midnight of that day
+        calendar.set(Calendar.HOUR_OF_DAY, 0)
+        calendar.set(Calendar.MINUTE, 0)
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
 
+        for (i in 0 until 90) {
+            val date = calendar.time
+            if (date !in availableDates && date !in bookedDates) {
+                availableDates.add(date)
+            }
+            calendar.add(Calendar.DAY_OF_YEAR, 1)
         }
     }
 }

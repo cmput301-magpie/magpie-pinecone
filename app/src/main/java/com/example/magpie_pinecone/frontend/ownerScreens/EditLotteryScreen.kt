@@ -19,15 +19,18 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -62,6 +65,7 @@ import java.util.TimeZone
  * CampsiteCheckboxRow displays one campsite that can be ticked to add it to the lottery.
  * FieldError displays a small red hint under a field that is not filled in correctly.
  * DateRangeField displays a period's start and end dates, and opens a calendar to pick them.
+ * DateField displays a single date, and opens a calendar to pick one day within a period.
  * ShowEditLotteryScreenPreview displays a preview of EditLotteryScreen for reference.
  */
 
@@ -75,7 +79,8 @@ import java.util.TimeZone
  * @param ownerId ID of the owner the lottery belongs to.
  * @param isEdit True when updating an existing lottery, false when starting a new one.
  * @param lottery The lottery being started or updated.
- * @param availableCampsites The campsites the owner can add to the lottery.
+ * @param availableCampsites The owner's own campsites, which can be added to the lottery.
+ * @param allCampsites Every campsite in the app. Other owners' campsites can also be added.
  * @param onBack Returns to the previous screen.
  * @param onSubmit Called with the filled-in lottery when the owner submits.
  */
@@ -85,6 +90,7 @@ fun EditLotteryScreen(
     isEdit: Boolean,
     lottery: Lottery,
     availableCampsites: List<Campsite>,
+    allCampsites: List<Campsite>,
     onBack: () -> Unit,
     onSubmit: (Lottery) -> Unit,
 ) {
@@ -139,6 +145,14 @@ fun EditLotteryScreen(
                 onBack = onBack
             )
 
+            // The owner's campsites on the left, other owners' campsites on the right
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
             Text(
                 text = "Campsites",
                 style = MaterialTheme.typography.titleMedium
@@ -166,6 +180,50 @@ fun EditLotteryScreen(
                             }
                         }
                     )
+                }
+            }
+                /* the all campsite checklist was made with cursor with prompt
+                 "besides the campsites title in editLottery, put all campsites, and another checkbox
+                 just like the original one, except with every campsite" 2026-11-29
+                */
+                }
+
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text(
+                        text = "All Campsites",
+                        style = MaterialTheme.typography.titleMedium
+                    )
+
+                    // Other owners' campsites only, since the owner's own are listed on the left
+                    val otherCampsites = allCampsites.filter { it.ownerId != ownerId }
+
+                    if (otherCampsites.isEmpty()) {
+                        Text(
+                            text = "There are no other campsites yet.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    } else {
+                        otherCampsites.forEach { campsite ->
+                            // Compare by ID, because the lottery's copy of a campsite is a different object
+                            val isSelected = selectedCampsites.any { it.ID == campsite.ID }
+
+                            CampsiteCheckboxRow(
+                                name = campsite.name.ifBlank { "Unnamed campsite" },
+                                isSelected = isSelected,
+                                onToggle = {
+                                    if (isSelected) {
+                                        selectedCampsites.removeAll { it.ID == campsite.ID }
+                                    } else {
+                                        selectedCampsites.add(campsite)
+                                    }
+                                }
+                            )
+                        }
+                    }
                 }
             }
 
@@ -223,32 +281,60 @@ fun EditLotteryScreen(
                 )
             }
             DateRangeField(
-                label = "Registration period",
-                start = registrationStart,
-                end = registrationEnd,
-                onRangePicked = { start, end ->
-                    registrationStart = start
-                    registrationEnd = end
-                }
-            )
-            DateRangeField(
-                label = "Booking period",
-                start = bookingStart,
-                end = bookingEnd,
-                onRangePicked = { start, end ->
-                    bookingStart = start
-                    bookingEnd = end
-                }
-            )
-            DateRangeField(
                 label = "Active period",
                 start = activeStart,
                 end = activeEnd,
                 onRangePicked = { start, end ->
                     activeStart = start
                     activeEnd = end
+
+            /* The follow code for the lottery date picker is from Cursor, with prompt:
+            For edit lottery, make it so that you only choose the active period,
+            and then instead of the boxes for registration and booking period, put a box that says registration end date,
+            where you select one day in between the active period.
+            So the active period is the total length of the lottery,
+            the day you choose is the end of registration and the start of booking.
+            */
+                    // Registration starts and booking ends with the active period
+                    registrationStart = start
+                    bookingEnd = end
+                    // Clear the registration end date if it is no longer strictly inside the active period
+                    val chosen = registrationEnd
+                    if (chosen != null && (start == null || end == null || !chosen.after(start) || !chosen.before(end))) {
+                        registrationEnd = null
+                        bookingStart = null
+                    }
                 }
             )
+
+            val pickedActiveStart = activeStart
+            val pickedActiveEnd = activeEnd
+            if (pickedActiveStart == null || pickedActiveEnd == null) {
+                Text(
+                    text = "Pick the active period first to choose the registration end date.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            } else {
+                // The registration end date is the end of registration and the start of booking
+                DateField(
+                    label = "Registration end date",
+                    date = registrationEnd,
+                    after = pickedActiveStart,
+                    before = pickedActiveEnd,
+                    onDatePicked = { day ->
+                        registrationEnd = day
+                        bookingStart = day
+                    }
+                )
+                // Registration and booking each need at least one full day
+                val daysInActivePeriod = (toPickerMillis(pickedActiveEnd) - toPickerMillis(pickedActiveStart)) / MILLIS_PER_DAY + 1
+                if (daysInActivePeriod < 3) {
+                    FieldError(
+                        text = "The active period must be at least 3 days long"
+                    )
+                }
+            }
         }
 
         // Submit button pinned at the bottom of the screen
@@ -426,6 +512,117 @@ private fun DateRangeField(
     }
 }
 
+/* The follow code for DateField is from Cursor, with prompt:
+            For edit lottery, make it so that you only choose the active period,
+            and then instead of the boxes for registration and booking period, put a box that says registration end date,
+            where you select one day in between the active period.
+            So the active period is the total length of the lottery,
+            the day you choose is the end of registration and the start of booking.
+*/
+
+/**
+ * Field showing a single date, like "01/15/2027".
+ * Tapping it opens a calendar where the owner picks one day strictly between [after] and [before].
+ *
+ * @param label Name of the date, e.g. "Registration end date".
+ * @param date The picked date, or null if not picked yet.
+ * @param after Days on or before this date cannot be picked.
+ * @param before Days on or after this date cannot be picked.
+ * @param onDatePicked Called with the new date when the owner presses OK.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DateField(
+    label: String,
+    date: Date?,
+    after: Date,
+    before: Date,
+    onDatePicked: (Date) -> Unit
+) {
+    var showCalendar by remember { mutableStateOf(false) }
+
+    val shownText = date?.let { formatDate(it) } ?: ""
+
+    Box {
+        OutlinedTextField(
+            value = shownText,
+            onValueChange = { },
+            readOnly = true,   // The date is picked from the calendar, not typed
+            label = { Text(label) },
+            placeholder = { Text("Pick a date") },
+            trailingIcon = {
+                Icon(
+                    imageVector = Icons.Outlined.CalendarMonth,
+                    contentDescription = null
+                )
+            },
+            modifier = Modifier.fillMaxWidth()
+        )
+
+        // Invisible layer on top of the field, so tapping anywhere opens the calendar
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .clickable { showCalendar = true }
+        )
+    }
+
+    if (showCalendar) {
+        // The calendar works in UTC days, so convert our dates for it
+        val afterMillis = toPickerMillis(after)
+        val beforeMillis = toPickerMillis(before)
+        val pickerState = rememberDatePickerState(
+            initialSelectedDateMillis = date?.let { toPickerMillis(it) },
+            initialDisplayedMonthMillis = date?.let { toPickerMillis(it) } ?: afterMillis,
+            selectableDates = object : SelectableDates {
+                override fun isSelectableDate(utcTimeMillis: Long): Boolean {
+                    return utcTimeMillis > afterMillis && utcTimeMillis < beforeMillis
+                }
+            }
+        )
+
+        DatePickerDialog(
+            onDismissRequest = { showCalendar = false },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pickerState.selectedDateMillis?.let { onDatePicked(fromPickerMillis(it)) }
+                        showCalendar = false
+                    },
+                    // Only allow OK once a day is picked
+                    enabled = pickerState.selectedDateMillis != null
+                ) {
+                    Text("OK")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCalendar = false }) {
+                    Text("Cancel")
+                }
+            }
+        ) {
+            DatePicker(
+                state = pickerState,
+                title = {
+                    Text(
+                        text = label,
+                        modifier = Modifier.padding(
+                            start = 24.dp,
+                            top = 16.dp
+                        )
+                    )
+                },
+                showModeToggle = false   // Calendar only, no typing mode
+            )
+        }
+    }
+}
+
+/**
+ * Number of milliseconds in one day, for counting the days in a period.
+ */
+private const val MILLIS_PER_DAY = 24L * 60 * 60 * 1000
+
 /**
  * Formats a date as MM/dd/yyyy.
  */
@@ -489,6 +686,9 @@ fun ShowEditLotteryScreenPreview() {
             lottery = Lottery(),
             availableCampsites = listOf(
                 Campsite(ID = "campsite_1", name = "Sample Campsite")
+            ),
+            allCampsites = listOf(
+                Campsite(ID = "campsite_2", name = "Other Owner's Campsite", ownerId = "other_owner")
             ),
             onBack = { },
             onSubmit = { }
