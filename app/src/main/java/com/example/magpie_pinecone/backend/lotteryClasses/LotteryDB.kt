@@ -2,75 +2,45 @@ package com.example.magpie_pinecone.backend.lotteryClasses
 
 
 import android.util.Log
-import androidx.compose.runtime.mutableStateListOf
 import com.example.magpie_pinecone.backend.entrantClasses.Entrant
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.AggregateSource
 import com.google.firebase.firestore.FieldPath
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.toObject
+import kotlinx.coroutines.tasks.await
 import java.util.Date
+
+/*
+ * LotteryDB.kt handles Firestore reads and writes for lotteries, waitlists and winners.
+ */
 
 /**
  * Provides actions for interfacing with the lottery database and the lottery winners.
- * @property lotteries The list of lotteries
  */
-class LotteryDB {
-
-
-    private val db = Firebase.firestore     // db is the reference to the database
-    private val lotteriesRef = db.collection("lotteries")       // lotteriesRef is the collection of lotteries
-
-    private val lotteries = mutableListOf<Lottery>()       // lotteries is the local list of lotteries
-
+class LotteryDB(
+    private val db: FirebaseFirestore = Firebase.firestore
+) {
+    private val lotteriesRef = db.collection("lotteries")
     private val lotteryWinnersRef = db.collection("lotteryWinners")
-    private val lotteryWinners = mutableListOf<LotteryWinner>()
 
     /**
-     * init block creates a listener to watch the collection, and update the local list of lotteries
+     * Reads the current waitlist document IDs after checking the selected lottery's owner.
+     * An empty list means the query succeeded. A failed read is propagated to the caller.
      */
-    init{
-        lotteriesRef.addSnapshotListener { snapshot, error ->
-            if (error != null){
-                return@addSnapshotListener
-            }
+    suspend fun getWaitlistEntrantIds(lotteryId: String, ownerId: String): List<String> {
+        require(lotteryId.isNotBlank() && '/' !in lotteryId) { "A valid lottery ID is required" }
+        require(ownerId.isNotBlank() && '/' !in ownerId) { "A valid owner ID is required" }
 
-            // empty local list of lotteries
-            lotteries.clear()
-
-            snapshot?.documents?.forEach { document ->
-                // get the lottery class
-                val lottery = document.toObject(Lottery::class.java)
-
-                // assign the fire store id to the lottery and add it to the local list
-                if (lottery != null){
-                    lottery.id = document.id
-                    lotteries.add(lottery)
-                }
-            }
+        val lottery = lotteriesRef.document(lotteryId)
+        val snapshot = lottery.get(Source.SERVER).await()
+        if (!snapshot.exists() || snapshot.get("ownerId") != ownerId) {
+            throw SecurityException("Only the lottery owner can read this waitlist for a notification")
         }
-
-        lotteryWinnersRef.addSnapshotListener { snapshot, error ->
-            if (error != null){
-                return@addSnapshotListener
-            }
-
-            // empty local list of lottery winners
-            lotteryWinners.clear()
-
-            snapshot?.documents?.forEach { document ->
-                // get the lottery class
-                val lotteryWinner = document.toObject(LotteryWinner::class.java)
-
-                // assign the fire store id to the lottery and add it to the local list
-                if (lotteryWinner != null){
-                    lotteryWinner.id = document.id
-                    lotteryWinners.add(lotteryWinner)
-                }
-            }
-        }
+        return lottery.collection("waitlistEntrants").get(Source.SERVER).await().documents.map { it.id }
     }
-
 
     /**
      * Adds a [lottery] to this lottery database.

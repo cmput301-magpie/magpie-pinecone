@@ -91,6 +91,7 @@ import java.util.Locale
  * @param onEditLottery Opens the selected lottery for editing.
  * @param onCreateLottery Opens the screen to start a new lottery.
  * @param onViewWaitlist Opens the waiting list of the selected lottery.
+ * @param onViewNotifications Opens the notifications of the selected lottery.
  * @param onEditCampsite Opens the selected campsite for editing.
  * @param onCreateCampsite Opens the screen to register a new campsite.
  * @param onPreviewCampsite Opens a preview of the selected campsite.
@@ -112,8 +113,9 @@ fun OwnerHomeScreen(
     onPreviewCampsite: (Campsite) -> Unit,
     onDatesBooked: (Campsite) -> Unit,
     onViewReservations: () -> Unit,
-    onQRCode: (Campsite) -> Unit
-) {
+    onQRCode: (Campsite) -> Unit,
+    onViewNotifications: ((Lottery) -> Unit)? = null)
+{
     // Tab Navigation (My Campsites opens first)
     var selectedTabIndex by rememberSaveable { mutableIntStateOf(1) }
     val tabs = listOf("My Lotteries", "My Campsites", "All Campsites")
@@ -157,7 +159,8 @@ fun OwnerHomeScreen(
                     lotteries,
                     onEditLottery,
                     onCreateLottery,
-                    onViewWaitlist
+                    onViewWaitlist,
+                    onViewNotifications = onViewNotifications
                 )
                 1 -> MyCampsites(
                     campsites,
@@ -209,6 +212,7 @@ private fun OwnerWelcomeBanner() {
  * @param onEditLottery Opens the selected lottery for editing.
  * @param onCreateLottery Opens the screen to start a new lottery.
  * @param onViewWaitlist Opens the waiting list of the selected lottery.
+ * @param onViewNotifications Opens the notifications of the selected lottery.
  */
 @Composable
 fun MyLotteries(
@@ -216,6 +220,8 @@ fun MyLotteries(
     onEditLottery: (Lottery) -> Unit,
     onCreateLottery: () -> Unit,
     onViewWaitlist: (Lottery) -> Unit,
+    onViewNotifications: ((Lottery) -> Unit)? = null
+
 ) {
     Box(
         modifier = Modifier.fillMaxSize()
@@ -237,10 +243,14 @@ fun MyLotteries(
                 items(lotteries) { lottery ->
                     LotteryCard(
                         lottery = lottery,
-                        menuItems = listOf(
-                            "Edit" to { onEditLottery(lottery) },
-                            "View waitlist" to { onViewWaitlist(lottery) }
-                        )
+                        menuItems = buildList {
+                            add("Edit" to { onEditLottery(lottery) })
+                            add("View waitlist" to { onViewWaitlist(lottery) })
+
+                            if (onViewNotifications != null) {
+                                add("Notifications" to { onViewNotifications(lottery) })
+                            }
+                        }
                     )
                 }
             }

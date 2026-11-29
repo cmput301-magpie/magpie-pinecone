@@ -6,6 +6,8 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.key
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -17,6 +19,9 @@ import com.example.magpie_pinecone.frontend.entrantScreens.AppPolicyGuidelinesSc
 import com.example.magpie_pinecone.frontend.entrantScreens.CampsiteDetailsScreen
 import com.example.magpie_pinecone.frontend.entrantScreens.CampsiteReserveScreen
 import com.example.magpie_pinecone.frontend.entrantScreens.CampsiteResultScreen
+import com.example.magpie_pinecone.backend.notificationClasses.EntrantNotificationController
+import com.example.magpie_pinecone.backend.notificationClasses.NotificationDB
+import com.example.magpie_pinecone.frontend.entrantScreens.EntrantNotificationsScreen
 import com.example.magpie_pinecone.frontend.entrantScreens.EntrantHomeScreen
 import com.example.magpie_pinecone.frontend.entrantScreens.EntrantViewReservationsScreen
 import com.example.magpie_pinecone.frontend.entrantScreens.ProfileScreen
@@ -104,6 +109,9 @@ object EditProfile
 
 @Serializable
 object NotificationSettings
+
+@Serializable
+object EntrantNotifications
 
 @Serializable
 object ComingSoon
@@ -225,6 +233,8 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                     },
                     selected = currentDestination?.hierarchy
                         ?.any { it.route == destination.route } == true ||
+                            (destination == EntrantDestination.HOME &&
+                                    currentDestination?.hasRoute(EntrantNotifications::class) == true) ||
                             (destination == EntrantDestination.SETTINGS &&
                                     currentDestination?.hasRoute(NotificationSettings::class) == true),
                     onClick = {
@@ -261,7 +271,7 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                         )
                     },
                     onNotifications = {
-                        navController.navigate(ComingSoon)
+                        navController.navigate(EntrantNotifications) { launchSingleTop = true }
                     },
                     curEntrant = curEntrant,
                     onLotteryDetails = { lottery ->
@@ -282,6 +292,25 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                         }
                     }
                 )
+            }
+
+            composable<EntrantNotifications> {
+                key(androidId) {
+                    val controller = remember {
+                        EntrantNotificationController(NotificationDB()::getReceivedNotifications)
+                    }
+                    val inbox by controller.state.collectAsState()
+                    var attempt by remember { mutableStateOf(0) }
+
+                    LaunchedEffect(attempt) {
+                        controller.load(androidId)
+                    }
+                    EntrantNotificationsScreen(
+                        state = inbox,
+                        onRetry = { attempt++ },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
             }
 
             composable<AppPolicyGuidelines> {
