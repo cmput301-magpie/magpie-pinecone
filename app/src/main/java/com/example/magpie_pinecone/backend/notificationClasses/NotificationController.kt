@@ -15,6 +15,7 @@ import com.example.magpie_pinecone.backend.UserClasses.UserDB
 /*
  * NotificationController.kt contains all relevant functions for coordinating
  * notification delivery and retrieving sent notification history.
+ * History can cover one lottery or all of the owner's lotteries.
  * It maintains the state of notification sending and handles retries.
  * Notification deliveries are grouped by send ID before being displayed.
  * Application logic is kept here to separate it from the UI and database
@@ -56,7 +57,7 @@ sealed interface NotificationSendState {
 /**
  * Stores the state of the owner's notification history.
  *
- * @property lotteryId The lottery whose notifications are being displayed.
+ * @property lotteryId The selected lottery, or null for the owner's combined history.
  * @property notifications The notifications grouped by send ID.
  * @property isLoading Whether the history is being retrieved.
  * @property errorMessage An error message if retrieval failed.
@@ -95,7 +96,7 @@ class NotificationController(
         MutableStateFlow<NotificationSendState>(NotificationSendState.Idle)
     val state = currentState.asStateFlow()
 
-    private val currentHistory = MutableStateFlow(NotificationHistoryState())
+    private val currentHistory = MutableStateFlow(NotificationHistoryState(isLoading = true))
     val historyState = currentHistory.asStateFlow()
 
     private var historyRequestId = 0L
@@ -155,13 +156,13 @@ class NotificationController(
     }
 
     /**
-     * Retrieves sent notifications for the selected lottery.
+     * Retrieves sent notifications across all lotteries or for the selected lottery.
      * Deliveries belonging to the same send action are displayed only once.
      *
      * @param ownerId The owner whose notifications are being retrieved.
-     * @param lotteryId The lottery whose notification history is being displayed.
+     * @param lotteryId An optional lottery ID to limit the history.
      */
-    suspend fun loadHistory(ownerId: String, lotteryId: String) {
+    suspend fun loadHistory(ownerId: String, lotteryId: String? = null) {
         val requestId = ++historyRequestId
 
         currentHistory.value = NotificationHistoryState(
@@ -171,7 +172,7 @@ class NotificationController(
 
         try {
             val notifications = loadSentNotifications(ownerId)
-                .filter { it.lotteryId == lotteryId }
+                .filter { lotteryId == null || it.lotteryId == lotteryId }
                 .groupBy { it.sendId }
                 .values
                 .mapNotNull { deliveries ->

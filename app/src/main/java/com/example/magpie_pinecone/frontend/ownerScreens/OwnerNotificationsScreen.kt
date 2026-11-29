@@ -35,12 +35,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.magpie_pinecone.backend.notificationClasses.Notification
 import com.example.magpie_pinecone.ui.components.PillButton
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
+import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -48,7 +50,7 @@ import java.util.UUID
 
 /*
  * OwnerNotificationsScreen.kt contains all relevant functions for displaying
- * notifications sent by an owner for a selected lottery.
+ * notifications sent by an owner for one lottery or across all lotteries.
  * Notification retrieval and grouping are handled by NotificationController.
  *
  * Composable Functions:
@@ -58,9 +60,10 @@ import java.util.UUID
  */
 
 /**
- * Displays notifications previously sent for the selected lottery.
+ * Displays sent broadcasts, optionally scoped to one lottery.
  *
- * @param campsiteName The name of the campsite or campsites in the lottery.
+ * @param campsiteName The selected lottery name, or null for combined history.
+ * @param lotteryNames Names from the owner’s lotteries for the combined history cards.
  * @param lotteryEndDate The date the lottery ends.
  * @param notifications The notifications grouped by send ID.
  * @param isLoading Whether notifications are being retrieved.
@@ -71,14 +74,15 @@ import java.util.UUID
  */
 @Composable
 fun OwnerNotificationsScreen(
-    campsiteName: String,
-    lotteryEndDate: Date?,
+    campsiteName: String? = null,
+    lotteryEndDate: Date? = null,
     notifications: List<Notification>,
     isLoading: Boolean,
     errorMessage: String?,
     onRetry: () -> Unit,
-    onSendNotification: () -> Unit,
-    onBack: () -> Unit
+    onSendNotification: (() -> Unit)? = null,
+    onBack: () -> Unit,
+    lotteryNames: Map<String, String> = emptyMap()
 ) {
     Column(
         modifier = Modifier
@@ -88,26 +92,28 @@ fun OwnerNotificationsScreen(
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         PineconeTopBar(
-            title = "Notifications",
+            title = if (campsiteName == null) "All Notifications" else "Notifications",
             onBack = onBack
         )
 
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 12.dp)
-        ) {
-            Text(
-                text = campsiteName,
-                style = MaterialTheme.typography.titleLarge
-            )
+        if (campsiteName != null) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp)
+            ) {
+                Text(
+                    text = campsiteName,
+                    style = MaterialTheme.typography.titleLarge
+                )
 
-            Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(12.dp))
 
-            Text(
-                text = "Lottery ends ${formatNotificationDate(lotteryEndDate)}",
-                style = MaterialTheme.typography.bodyMedium
-            )
+                Text(
+                    text = "Lottery ends ${formatNotificationDate(lotteryEndDate)}",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
         }
 
         Box(
@@ -165,7 +171,10 @@ fun OwnerNotificationsScreen(
                             key = { it.sendId.toString() }
                         ) { notification ->
                             SentNotificationCard(
-                                notification = notification
+                                notification = notification,
+                                lotteryName = if (campsiteName == null) {
+                                    lotteryNames[notification.lotteryId] ?: "Unavailable lottery (${notification.lotteryId})"
+                                } else null
                             )
                         }
                     }
@@ -173,20 +182,21 @@ fun OwnerNotificationsScreen(
             }
         }
 
-        // Opens the send notification screen for the selected lottery.
-        Button(
-            onClick = onSendNotification,
-            modifier = Modifier
-                .padding(vertical = 24.dp)
-                .size(64.dp),
-            shape = CircleShape,
-            contentPadding = PaddingValues(0.dp)
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = "Send notification",
-                modifier = Modifier.size(24.dp)
-            )
+        if (onSendNotification != null) {
+            Button(
+                onClick = onSendNotification,
+                modifier = Modifier
+                    .padding(vertical = 24.dp)
+                    .size(64.dp),
+                shape = CircleShape,
+                contentPadding = PaddingValues(0.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Add,
+                    contentDescription = "Send notification",
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
     }
 }
@@ -195,10 +205,12 @@ fun OwnerNotificationsScreen(
  * Displays one sent notification with an expandable description.
  *
  * @param notification The notification displayed in this card.
+ * @param lotteryName The lottery label shown in combined history.
  */
 @Composable
 private fun SentNotificationCard(
-    notification: Notification
+    notification: Notification,
+    lotteryName: String?
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
 
@@ -232,7 +244,9 @@ private fun SentNotificationCard(
                 )
 
                 Text(
-                    text = formatNotificationDate(notification.sentAt),
+                    text = notification.sentAt?.let {
+                        DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(it)
+                    } ?: "Time unavailable",
                     style = MaterialTheme.typography.bodyMedium
                 )
 
@@ -250,11 +264,16 @@ private fun SentNotificationCard(
                 )
             }
 
-            if (expanded) {
+            if (lotteryName != null) {
+                Text(text = lotteryName, style = MaterialTheme.typography.bodyMedium)
+            }
+            if (expanded || lotteryName != null) {
                 Spacer(modifier = Modifier.height(16.dp))
 
                 Text(
                     text = notification.message,
+                    maxLines = if (expanded) Int.MAX_VALUE else 1,
+                    overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyLarge
                 )
             }
