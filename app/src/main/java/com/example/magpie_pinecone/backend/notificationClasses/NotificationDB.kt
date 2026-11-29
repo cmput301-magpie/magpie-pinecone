@@ -4,14 +4,20 @@ import com.example.magpie_pinecone.backend.UserClasses.AccountType
 import com.example.magpie_pinecone.backend.UserClasses.allowsNotifications
 import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.Source
+import kotlinx.coroutines.tasks.await
+import java.util.UUID
 
-/** The outcome of checking or saving one entrant's delivery. */
 /*
  * NotificationDB.kt contains all relevant functions for storing and retrieving notifications.
  * Firestore transactions are used to check waitlist membership and notification
  * preferences before saving a delivery.
  * NotificationController handles the coordination of notification sending separately.
+ *
+ * Supports US 02.10.01 and US 02.10.02.
  */
+
+/** The outcome of checking or saving one entrant's delivery. */
 enum class DeliveryResult {
     Created,
     AlreadyDelivered,
@@ -25,6 +31,38 @@ enum class DeliveryResult {
 class NotificationDB(
     private val db: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) {
+    /**
+     * Retrieves all notification deliveries sent by the specified owner.
+     *
+     * @param ownerId The ID of the owner whose notifications are being retrieved.
+     * @return The owner's notification deliveries.
+     */
+    suspend fun getSentNotifications(ownerId: String): List<Notification> {
+        require(ownerId.isNotBlank() && '/' !in ownerId) {
+            "A valid owner ID is required"
+        }
+
+        val snapshot = db.collection("notifications")
+            .whereEqualTo("senderId", ownerId)
+            .get(Source.SERVER)
+            .await()
+
+        // Convert the stored Firestore fields back into Notification objects.
+        return snapshot.documents.map { document ->
+            Notification(
+                sendId = UUID.fromString(
+                    requireNotNull(document.getString("sendId"))
+                ),
+                senderId = requireNotNull(document.getString("senderId")),
+                lotteryId = requireNotNull(document.getString("lotteryId")),
+                recipientId = requireNotNull(document.getString("recipientId")),
+                title = document.getString("title") ?: "Notification",
+                message = requireNotNull(document.getString("message")),
+                sentAt = document.getDate("sentAt")
+            )
+        }
+    }
+
     /**
      * Saves a delivery if the sender owns the lottery and the entrant can receive it.
      * Reading membership and preference in the write transaction lets Firestore retry

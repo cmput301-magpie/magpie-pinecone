@@ -9,12 +9,18 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.sync.Mutex
 import java.util.UUID
+import com.example.magpie_pinecone.backend.UserClasses.User
+import com.example.magpie_pinecone.backend.UserClasses.UserDB
 
 /*
- * NotificationController.kt contains all relevant functions for coordinating notification delivery.
+ * NotificationController.kt contains all relevant functions for coordinating
+ * notification delivery and retrieving sent notification history.
  * It maintains the state of notification sending and handles retries.
- * Application logic is kept here to separate it from the UI and database classes,
- * following the MVC architecture.
+ * Notification deliveries are grouped by send ID before being displayed.
+ * Application logic is kept here to separate it from the UI and database
+ * classes, following the MVC architecture.
+ *
+ * Supports US 02.10.01 and US 02.10.02.
  */
 
 /**
@@ -48,12 +54,28 @@ sealed interface NotificationSendState {
 }
 
 /**
- * Coordinates one waitlist notification from submission through any retries.
- * The owner screen observes [state] and calls [send], [retry], or [reset].
+ * Stores the state of the owner's notification history.
+ *
+ * @property lotteryId The lottery whose notifications are being displayed.
+ * @property notifications The notifications grouped by send ID.
+ * @property isLoading Whether the history is being retrieved.
+ * @property errorMessage An error message if retrieval failed.
+ */
+data class NotificationHistoryState(
+    val lotteryId: String? = null,
+    val notifications: List<Notification> = emptyList(),
+    val isLoading: Boolean = false,
+    val errorMessage: String? = null
+)
+
+/**
+ * Coordinates notification delivery, retries and sent notification history.
+ * Owner screens observe the controller's state and forward user actions.
  */
 class NotificationController(
     private val loadWaitlist: suspend (lotteryId: String, ownerId: String) -> List<String>,
-    private val deliver: suspend (Notification) -> DeliveryResult
+    private val deliver: suspend (Notification) -> DeliveryResult,
+    private val loadSentNotifications: suspend (ownerId: String) -> List<Notification>
 ) {
     constructor(lotteries: LotteryDB, notifications: NotificationDB) : this(
         lotteries::getWaitlistEntrantIds,
@@ -63,13 +85,20 @@ class NotificationController(
                     continuation.resumeWith(result)
                 }
             }
-        }
+        },
+        notifications::getSentNotifications
     )
 
     private val operationLock = Mutex()
-    private val currentState = MutableStateFlow<NotificationSendState>(NotificationSendState.Idle)
+
+    private val currentState =
+        MutableStateFlow<NotificationSendState>(NotificationSendState.Idle)
     val state = currentState.asStateFlow()
 
+    private val currentHistory = MutableStateFlow(NotificationHistoryState())
+    val historyState = currentHistory.asStateFlow()
+
+    private var historyRequestId = 0L
     private var broadcast: Broadcast? = null
 
     /** Stores the original notification and the entrants still awaiting a confirmed outcome. */
@@ -90,6 +119,88 @@ class NotificationController(
                 delivered = delivered,
                 ineligible = ineligible
             )
+        }
+    }
+
+    /**
+     * Retrieves the names of entrants currently on the selected lottery's waitlist.
+     * Actual notification eligibility is checked separately during delivery.
+     *
+     * @return The recipient names, or null if the preview could not be retrieved.
+     */
+    suspend fun getRecipientPreview(
+        ownerId: String,
+        lotteryId: String,
+        userDB: UserDB
+    ): List<String>? {
+        return try {
+            val entrantIds = loadWaitlist(lotteryId, ownerId)
+
+            val users = suspendCancellableCoroutine<List<User>> { continuation ->
+                userDB.readUsers(entrantIds) { result ->
+                    continuation.resumeWith(Result.success(result))
+                }
+            }
+
+            if (users.size == entrantIds.size) {
+                users.map { it.name }
+            } else {
+                null
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            null
+        }
+    }
+
+    /**
+     * Retrieves sent notifications for the selected lottery.
+     * Deliveries belonging to the same send action are displayed only once.
+     *
+     * @param ownerId The owner whose notifications are being retrieved.
+     * @param lotteryId The lottery whose notification history is being displayed.
+     */
+    suspend fun loadHistory(ownerId: String, lotteryId: String) {
+        val requestId = ++historyRequestId
+
+        currentHistory.value = NotificationHistoryState(
+            lotteryId = lotteryId,
+            isLoading = true
+        )
+
+        try {
+            val notifications = loadSentNotifications(ownerId)
+                .filter { it.lotteryId == lotteryId }
+                .groupBy { it.sendId }
+                .values
+                .mapNotNull { deliveries ->
+                    deliveries.minByOrNull {
+                        it.sentAt?.time ?: Long.MAX_VALUE
+                    }
+                }
+                .sortedByDescending {
+                    it.sentAt?.time ?: Long.MIN_VALUE
+                }
+
+            currentCoroutineContext().ensureActive()
+
+            // Ignore an older request if another lottery was selected.
+            if (requestId == historyRequestId) {
+                currentHistory.value = NotificationHistoryState(
+                    lotteryId = lotteryId,
+                    notifications = notifications
+                )
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            if (requestId == historyRequestId) {
+                currentHistory.value = NotificationHistoryState(
+                    lotteryId = lotteryId,
+                    errorMessage = "Failed to load notifications. Please try again."
+                )
+            }
         }
     }
 

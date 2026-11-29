@@ -1,17 +1,24 @@
 package com.example.magpie_pinecone
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.painterResource
 import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -42,12 +49,23 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.toRoute
+import com.example.magpie_pinecone.backend.notificationClasses.NotificationController
+import com.example.magpie_pinecone.backend.notificationClasses.NotificationDB
+import com.example.magpie_pinecone.backend.notificationClasses.NotificationSendState
 import com.example.magpie_pinecone.frontend.ownerScreens.CampsiteQRCodeScreen
+import com.example.magpie_pinecone.frontend.ownerScreens.OwnerNotificationsScreen
+import com.example.magpie_pinecone.frontend.ownerScreens.SendNotificationScreen
 import com.example.magpie_pinecone.ui.components.ComingSoonScreen
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 /*
  * OwnerApp.kt contains all relevant functions for navigating between campsite owner screens.
  * Additionally, OwnerApp.kt stores persistent data for use across campsite owner screens.
+ * Notification delivery and history retrieval are coordinated by NotificationController.
  *
  * Composable Functions:
  * OwnerApp handles navigation and data persistence across owner screens.
@@ -81,9 +99,16 @@ object ViewCampsite
 object ViewReservations
 @Serializable
 object WaitingList
+@Serializable
+object OwnerNotifications
+@Serializable
+object ComposeOwnerNotification
 
 @Serializable
-data class CampsiteQRCodeRoute (val campsiteID: String, val campsiteName: String)
+data class CampsiteQRCodeRoute(
+    val campsiteID: String,
+    val campsiteName: String
+)
 
 @Composable
 fun OwnerApp(androidId: String) {
@@ -106,16 +131,43 @@ fun OwnerApp(androidId: String) {
     var cancelledReservations by remember { mutableStateOf<List<Reservation>>(emptyList()) }
 
     val userDB = remember { UserDB() }
+
     // IDs of the entrants on the waitlist being viewed, and the users loaded from them
     var waitlistIds by remember { mutableStateOf<List<String>>(emptyList()) }
     var waitlistEntrants by remember { mutableStateOf<List<User>>(emptyList()) }
     var lotteryToEdit by remember { mutableStateOf<Lottery?>(null) }
-    var lotteryToView by remember { mutableStateOf<Lottery?>(null)}
-    var lotteries by remember { mutableStateOf<List<Lottery>>(emptyList())}
+    var lotteryToView by remember { mutableStateOf<Lottery?>(null) }
+    var lotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
 
-    // Tracking the current screen on top of the back stack, if the user navigates Compose redraws and updates the screen.
+    // Notification variables
+    val notificationDB = remember { NotificationDB() }
+    val notificationController = remember(androidId) {
+        NotificationController(lotteryDB, notificationDB)
+    }
+    val notificationScope = rememberCoroutineScope()
+
+    val sendState by notificationController.state.collectAsState()
+    val historyState by notificationController.historyState.collectAsState()
+
+    var lotteryToNotify by remember { mutableStateOf<Lottery?>(null) }
+    var historyRefresh by remember { mutableStateOf(0) }
+
+    // Tracking the current screen on top of the back stack.
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentDestination = backStackEntry?.destination  // Set the first screen to the current screen (defined as HOME below)
+    val currentDestination = backStackEntry?.destination
+
+    val onNotificationScreen =
+        currentDestination?.hasRoute<OwnerNotifications>() == true ||
+                currentDestination?.hasRoute<ComposeOwnerNotification>() == true
+
+    // Prevent leaving the composition screen during an active or interrupted send.
+    val notificationNavigationLocked =
+        currentDestination?.hasRoute<ComposeOwnerNotification>() == true &&
+                (
+                        sendState is NotificationSendState.LoadingWaitlist ||
+                                sendState is NotificationSendState.Sending ||
+                                sendState is NotificationSendState.Interrupted
+                        )
 
     // NavigationSuiteScaffold picks an appropriate nav layout for the screen size.
     // Screen is vertical (i.e. phone screen) -> bottom navbar
@@ -129,24 +181,29 @@ fun OwnerApp(androidId: String) {
                     icon = {
                         Icon(
                             imageVector = destination.icon,
-                            contentDescription = null  // Label describes it already
+                            contentDescription = null
                         )
                     },
                     label = { Text(destination.label) },
-                    // Highlight the tab if the current screen belongs to it
                     selected = currentDestination?.hierarchy
-                        ?.any { it.route == destination.route } == true,
+                        ?.any { it.route == destination.route } == true ||
+                            (
+                                    destination == OwnerDestination.HOME &&
+                                            onNotificationScreen
+                                    ),
+                    enabled = !notificationNavigationLocked,
                     onClick = {
-                        // Navigate to the correct screen
-                        navController.navigate(destination.route) {
-                            // Removes screens above Home from the back stack to prevent long back stack
-                            popUpTo(navController.graph.findStartDestination().id) {
-                                saveState = true  // Saves state of the tab while leaving it.
+                        if (!notificationNavigationLocked) {
+                            navController.navigate(destination.route) {
+                                popUpTo(
+                                    navController.graph.findStartDestination().id
+                                ) {
+                                    saveState = true
+                                }
+
+                                launchSingleTop = true
+                                restoreState = true
                             }
-                            // Prevents duplicates of the same tab in the backstack when already on it.
-                            launchSingleTop = true
-                            // Restore the state of the tab (i.e. scroll position)
-                            restoreState = true
                         }
                     }
                 )
@@ -156,17 +213,27 @@ fun OwnerApp(androidId: String) {
         // Area where the screen of the current route is displayed.
         NavHost(
             navController = navController,
-            startDestination = OwnerDestination.HOME.route  // The first screen is set to HOME.
+            startDestination = OwnerDestination.HOME.route
         ) {
             composable(OwnerDestination.HOME.route) {
                 // Runs every time the home screen is shown
                 LaunchedEffect(Unit) {
-                    lotteryDB.getLotteriesByOwner(ownerId = androidId) { ownerLotteries ->
+                    lotteryDB.getLotteriesByOwner(
+                        ownerId = androidId
+                    ) { ownerLotteries ->
                         lotteries = ownerLotteries
+
                         // Draw winners for any lottery whose registration period has ended
-                        ownerLotteries.forEach { lotteryDB.drawWinnersIfReady(it) }
+                        ownerLotteries.forEach {
+                            lotteryDB.drawWinnersIfReady(it)
+                        }
                     }
-                    campsiteDB.getCampsitesByOwner(ownerId = androidId) { campsites = it }
+
+                    campsiteDB.getCampsitesByOwner(
+                        ownerId = androidId
+                    ) {
+                        campsites = it
+                    }
                 }
 
                 OwnerHomeScreen(
@@ -201,22 +268,42 @@ fun OwnerApp(androidId: String) {
                         campsiteReservations = emptyList()
                         navController.navigate(route = DatesBooked)
                     },
-                    onViewReservations = { navController.navigate(route = ViewReservations) },
+                    onViewReservations = {
+                        navController.navigate(route = ViewReservations)
+                    },
                     onQRCode = { campsite ->
-                        navController.navigate(CampsiteQRCodeRoute(campsiteID = campsite.ID, campsiteName = campsite.name))
+                        navController.navigate(
+                            CampsiteQRCodeRoute(
+                                campsiteID = campsite.ID,
+                                campsiteName = campsite.name
+                            )
+                        )
+                    },
+                    onViewNotifications = { lottery ->
+                        lotteryToNotify = lottery
+                        navController.navigate(route = OwnerNotifications) {
+                            launchSingleTop = true
+                        }
                     }
                 )
             }
+
             composable<DatesBooked> {
                 val campsite = campsiteForDates
+
                 if (campsite == null) {
-                    LaunchedEffect(Unit) { navController.popBackStack() }
+                    LaunchedEffect(Unit) {
+                        navController.popBackStack()
+                    }
                 } else {
                     LaunchedEffect(campsite.ID) {
-                        reservationDB.getActiveReservationsByCampsite(campsite.ID) {
+                        reservationDB.getActiveReservationsByCampsite(
+                            campsite.ID
+                        ) {
                             campsiteReservations = it
                         }
                     }
+
                     DatesBookedScreen(
                         campsite = campsite,
                         reservations = campsiteReservations,
@@ -224,6 +311,7 @@ fun OwnerApp(androidId: String) {
                     )
                 }
             }
+
             composable<EditCampsite> {
                 val existing = campsiteToEdit
                 val isEdit = existing != null
@@ -240,18 +328,29 @@ fun OwnerApp(androidId: String) {
                     onBack = { navController.popBackStack() },
                     onSubmit = { submitted ->
                         if (isEdit) {
-                            ownerHandler.updateCampsiteDetails(campsiteDB, submitted)
+                            ownerHandler.updateCampsiteDetails(
+                                campsiteDB,
+                                submitted
+                            )
                         } else {
-                            ownerHandler.registerCampsite(campsiteDB, submitted)
+                            ownerHandler.registerCampsite(
+                                campsiteDB,
+                                submitted
+                            )
                         }
+
                         // Navigate directly back to home page, ensuring campsite list gets reloaded
                         // This avoids scenario where if campsite was edited from the ViewCampsiteScreen,
                         // submitting here would pop back to the ViewCampsiteScreen, which holds the
                         // old version of the campsite (unedited)
-                        navController.popBackStack(OwnerDestination.HOME.route, inclusive = false)
+                        navController.popBackStack(
+                            OwnerDestination.HOME.route,
+                            inclusive = false
+                        )
                     }
                 )
             }
+
             composable<EditLottery> {
                 val existing = lotteryToEdit
                 val lottery = remember { existing ?: Lottery() }
@@ -263,20 +362,34 @@ fun OwnerApp(androidId: String) {
                     onBack = { navController.popBackStack() },
                     onSubmit = { submitted ->
                         if (existing != null) {
-                            ownerHandler.updateLottery(lotteryDB, submitted)
+                            ownerHandler.updateLottery(
+                                lotteryDB,
+                                submitted
+                            )
                         } else {
-                            ownerHandler.createLottery(lotteryDB, submitted)
+                            ownerHandler.createLottery(
+                                lotteryDB,
+                                submitted
+                            )
                         }
-                        navController.popBackStack(OwnerDestination.HOME.route, inclusive = false)
+
+                        navController.popBackStack(
+                            OwnerDestination.HOME.route,
+                            inclusive = false
+                        )
                     },
                     ownerId = androidId,
                 )
             }
+
             composable<ViewCampsite> {
                 val campsite = campsiteToView
+
                 if (campsite == null) {
                     // Nothing selected, go back
-                    LaunchedEffect(Unit) { navController.popBackStack() }
+                    LaunchedEffect(Unit) {
+                        navController.popBackStack()
+                    }
                 } else {
                     ViewCampsiteScreen(
                         campsite = campsite,
@@ -288,21 +401,32 @@ fun OwnerApp(androidId: String) {
                     )
                 }
             }
+
             composable<ViewReservations> {
                 // Grab all three lists everytime view reservations is loaded
                 LaunchedEffect(Unit) {
                     // Active: leave out any that were cancelled or rejected
-                    reservationDB.getActiveReservationsByOwner(ownerID = androidId) { loaded ->
-                        activeReservations = loaded.filter { !it.isCancelled }
+                    reservationDB.getActiveReservationsByOwner(
+                        ownerID = androidId
+                    ) { loaded ->
+                        activeReservations = loaded.filter {
+                            !it.isCancelled
+                        }
                     }
+
                     // Past: leave out cancelled ones (they have their own tab), newest first
-                    reservationDB.getPastReservationsByOwner(ownerID = androidId) { loaded ->
+                    reservationDB.getPastReservationsByOwner(
+                        ownerID = androidId
+                    ) { loaded ->
                         pastReservations = loaded
                             .filter { !it.isCancelled }
                             .sortedByDescending { it.endDate }
                     }
+
                     // Cancelled: includes reservations the owner rejected
-                    reservationDB.getCancelledReservationsByOwner(ownerID = androidId) { loaded ->
+                    reservationDB.getCancelledReservationsByOwner(
+                        ownerID = androidId
+                    ) { loaded ->
                         cancelledReservations = loaded
                     }
                 }
@@ -314,7 +438,11 @@ fun OwnerApp(androidId: String) {
                     campsiteDB = campsiteDB,
                     onReject = { reservation ->
                         // Mark it cancelled in the database
-                        ownerHandler.rejectReservation(reservationDB, reservation)
+                        ownerHandler.rejectReservation(
+                            reservationDB,
+                            reservation
+                        )
+
                         // Move it from the Active tab to the Cancelled tab right away
                         activeReservations = activeReservations - reservation
                         cancelledReservations = cancelledReservations + reservation
@@ -322,30 +450,259 @@ fun OwnerApp(androidId: String) {
                     onBack = { navController.popBackStack() }
                 )
             }
+
             composable<WaitingList> {
                 val lottery = lotteryToView
+
                 if (lottery == null) {
-                    LaunchedEffect(Unit) { navController.popBackStack() }
-                } else {
-                    var entrants by remember { mutableStateOf<List<User>>(emptyList()) }
-                    LaunchedEffect(lottery.id) {
-                        lotteryDB.viewEntrants(lottery.id) { entrants = it }
+                    LaunchedEffect(Unit) {
+                        navController.popBackStack()
                     }
+                } else {
+                    var entrants by remember {
+                        mutableStateOf<List<User>>(emptyList())
+                    }
+
+                    LaunchedEffect(lottery.id) {
+                        lotteryDB.viewEntrants(lottery.id) {
+                            entrants = it
+                        }
+                    }
+
                     WaitingListScreen(
                         entrants = entrants,
                         onBack = { navController.popBackStack() }
                     )
                 }
             }
+
+            composable<OwnerNotifications> {
+                val lottery = lotteryToNotify
+
+                if (lottery == null) {
+                    LaunchedEffect(Unit) {
+                        navController.popBackStack()
+                    }
+                } else {
+                    LaunchedEffect(lottery.id, historyRefresh) {
+                        notificationController.loadHistory(
+                            ownerId = androidId,
+                            lotteryId = lottery.id
+                        )
+                    }
+
+                    // Do not display history belonging to another lottery.
+                    val matchingHistory =
+                        historyState.lotteryId == lottery.id
+
+                    OwnerNotificationsScreen(
+                        campsiteName = notificationLotteryName(lottery),
+                        lotteryEndDate = lottery.registrationEndDate,
+                        notifications = if (matchingHistory) {
+                            historyState.notifications
+                        } else {
+                            emptyList()
+                        },
+                        isLoading =
+                            !matchingHistory || historyState.isLoading,
+                        errorMessage = if (matchingHistory) {
+                            historyState.errorMessage
+                        } else {
+                            null
+                        },
+                        onRetry = {
+                            historyRefresh++
+                        },
+                        onSendNotification = {
+                            notificationController.reset()
+
+                            navController.navigate(
+                                route = ComposeOwnerNotification
+                            ) {
+                                launchSingleTop = true
+                            }
+                        },
+                        onBack = {
+                            navController.popBackStack()
+                        }
+                    )
+                }
+            }
+
+            composable<ComposeOwnerNotification> {
+                val lottery = lotteryToNotify
+
+                if (lottery == null) {
+                    LaunchedEffect(Unit) {
+                        navController.popBackStack()
+                    }
+                } else {
+                    var title by rememberSaveable(lottery.id) {
+                        mutableStateOf("")
+                    }
+
+                    var description by rememberSaveable(lottery.id) {
+                        mutableStateOf("")
+                    }
+
+                    var recipientNames by remember(lottery.id) {
+                        mutableStateOf<List<String>?>(null)
+                    }
+
+                    var showDiscardDialog by remember {
+                        mutableStateOf(false)
+                    }
+
+                    LaunchedEffect(lottery.id) {
+                        recipientNames =
+                            notificationController.getRecipientPreview(
+                                ownerId = androidId,
+                                lotteryId = lottery.id,
+                                userDB = userDB
+                            )
+                    }
+
+                    // Refresh the notification history when returning to it.
+                    val closeComposer: () -> Unit = {
+                        historyRefresh++
+                        navController.popBackStack()
+                    }
+
+                    val onBack: () -> Unit = {
+                        when (notificationController.state.value) {
+                            NotificationSendState.LoadingWaitlist,
+                            is NotificationSendState.Sending -> Unit
+
+                            is NotificationSendState.Interrupted -> {
+                                showDiscardDialog = true
+                            }
+
+                            else -> closeComposer()
+                        }
+                    }
+
+                    // Apply the same navigation rules to Android's Back button.
+                    BackHandler {
+                        onBack()
+                    }
+
+                    SendNotificationScreen(
+                        campsiteName = notificationLotteryName(lottery),
+                        lotteryDates =
+                            "${formatNotificationLotteryDate(lottery.registrationStartDate)} - " +
+                                    formatNotificationLotteryDate(lottery.registrationEndDate),
+                        recipientNames = recipientNames,
+                        title = title,
+                        description = description,
+                        sendState = sendState,
+                        onTitleChange = {
+                            title = it
+                        },
+                        onDescriptionChange = {
+                            description = it
+                        },
+                        onSend = {
+                            notificationScope.launch(
+                                start = CoroutineStart.UNDISPATCHED
+                            ) {
+                                notificationController.send(
+                                    ownerId = androidId,
+                                    lotteryId = lottery.id,
+                                    title = title,
+                                    message = description
+                                )
+                            }
+                        },
+                        onRetry = {
+                            notificationScope.launch(
+                                start = CoroutineStart.UNDISPATCHED
+                            ) {
+                                notificationController.retry()
+                            }
+                        },
+                        onBack = onBack
+                    )
+
+                    if (showDiscardDialog) {
+                        AlertDialog(
+                            onDismissRequest = {
+                                showDiscardDialog = false
+                            },
+                            title = {
+                                Text("Leave notification?")
+                            },
+                            text = {
+                                Text(
+                                    "Some deliveries may be incomplete. " +
+                                            "Notifications already sent cannot be undone."
+                                )
+                            },
+                            confirmButton = {
+                                TextButton(
+                                    onClick = {
+                                        showDiscardDialog = false
+                                        notificationController.reset()
+                                        closeComposer()
+                                    }
+                                ) {
+                                    Text("Leave")
+                                }
+                            },
+                            dismissButton = {
+                                TextButton(
+                                    onClick = {
+                                        showDiscardDialog = false
+                                    }
+                                ) {
+                                    Text("Stay")
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+
             composable<CampsiteQRCodeRoute> { backStackEntry ->
                 val args: CampsiteQRCodeRoute = backStackEntry.toRoute()
-                CampsiteQRCodeScreen(args.campsiteID, args.campsiteName, onBack = { navController.popBackStack() })
-            }
-            // Tabs that are not built for owners yet
-            composable(OwnerDestination.SEARCH.route) { ComingSoonScreen(title = "Search") }
-            composable(OwnerDestination.SETTINGS.route) { ComingSoonScreen(title = "Settings") }
-            composable(OwnerDestination.SCAN_QR.route) { ComingSoonScreen(title = "Scan QR") }
 
+                CampsiteQRCodeScreen(
+                    args.campsiteID,
+                    args.campsiteName,
+                    onBack = { navController.popBackStack() }
+                )
+            }
+
+            // Tabs that are not built for owners yet
+            composable(OwnerDestination.SEARCH.route) {
+                ComingSoonScreen(title = "Search")
+            }
+
+            composable(OwnerDestination.SETTINGS.route) {
+                ComingSoonScreen(title = "Settings")
+            }
+
+            composable(OwnerDestination.SCAN_QR.route) {
+                ComingSoonScreen(title = "Scan QR")
+            }
         }
     }
+}
+
+/**
+ * Uses the campsite names to identify the selected lottery.
+ */
+private fun notificationLotteryName(lottery: Lottery): String {
+    return lottery.campsites
+        .map { it.name.ifBlank { "Unnamed campsite" } }
+        .joinToString(", ")
+        .ifBlank { "Unnamed lottery" }
+}
+
+/**
+ * Formats lottery dates for the notification composition screen.
+ */
+private fun formatNotificationLotteryDate(date: Date?): String {
+    return date?.let {
+        SimpleDateFormat("MM/dd/yyyy", Locale.getDefault()).format(it)
+    } ?: "TBD"
 }
