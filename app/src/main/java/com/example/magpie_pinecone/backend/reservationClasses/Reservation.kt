@@ -1,6 +1,20 @@
 package com.example.magpie_pinecone.backend.reservationClasses
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.example.magpie_pinecone.backend.UserClasses.User
+import com.example.magpie_pinecone.backend.UserClasses.UserDB
+import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
+import com.example.magpie_pinecone.backend.campsiteClasses.CampsiteDB
+import com.example.magpie_pinecone.backend.entrantClasses.Entrant
+import com.jsoizo.kotlincsv.csvWriter
+import com.jsoizo.kotlincsv.writer.writeToFile
 import java.util.Date
+import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Locale
+import kotlin.contracts.contract
+
 
 /**
  * Stores the data associated with a reservation.
@@ -26,4 +40,44 @@ class Reservation(
     var numGuests: Int = 0,
     var termsAndConditions: Boolean = false,
     var isCancelled: Boolean = false
-)
+) {
+    /**
+     * Returns reservation details formatted for CSV
+     */
+    fun returnCSVDetails(onCSVDetails: (List<List<String>>) -> Unit) {
+        val campsiteDB = CampsiteDB()
+        val userDB = UserDB()
+
+        var campsite: Campsite?
+        var entrant: User?
+        var owner: User?
+
+        val formatter = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
+
+        campsiteDB.readCampsite(campsiteID) { c ->
+            campsite = c
+
+            userDB.readUser(entrantID) { e ->
+                entrant = e
+
+                userDB.readUser(ownerID) { o ->
+                    owner = o
+
+                    val rows = listOf(
+                        listOf("Entrant", "Owner", "Campsite", "StartDate", "EndDate", "NumGuests"),
+                        listOfNotNull(
+                            entrant?.name,
+                            owner?.name,
+                            campsite?.name,
+                            formatter.format(startDate),
+                            formatter.format(endDate),
+                            numGuests.toString()
+                        )
+                    )
+
+                    onCSVDetails(rows)
+                }
+            }
+        }
+    }
+}

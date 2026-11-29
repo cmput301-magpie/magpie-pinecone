@@ -1,5 +1,7 @@
 package com.example.magpie_pinecone.frontend.entrantScreens
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -18,15 +20,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
+import com.example.magpie_pinecone.backend.reservationClasses.Reservation
 import com.example.magpie_pinecone.ui.components.ImageCarousel
 import com.example.magpie_pinecone.ui.components.CampsiteImage
 import com.example.magpie_pinecone.ui.components.PillButton
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
+import com.jsoizo.kotlincsv.writer.CsvWriter
+import com.jsoizo.kotlincsv.writer.writeToFile
 
 /*
  * CampsiteResultScreen.kt contains all relevant functions for displaying the result of reserving/cancelling a campsite reservation.
@@ -54,7 +60,8 @@ fun CampsiteResultScreen(
     onBack: () -> Boolean,
     title: String = "Campsite Reserved/Cancelled",
     message: String = "",
-    campsite: Campsite? = null
+    campsite: Campsite? = null,
+    reservation: Reservation?
 ) {
     Column(
         modifier = Modifier
@@ -136,10 +143,36 @@ fun CampsiteResultScreen(
             }
         }
 
+        // Create CSV to be downloaded, has to be written here cuz rememberLauncherForActivityResult
+        // is a composable function
+
+        val context = LocalContext.current
+
+        var rows = listOf(listOf(""))
+
+        reservation?.returnCSVDetails(onCSVDetails = { rows = it })
+
+        val writer = CsvWriter()
+
+        val saveFileLauncher = rememberLauncherForActivityResult(
+            contract = ActivityResultContracts.CreateDocument("text/csv"),
+            onResult = { uri ->
+                if (uri != null) {
+                    val csvString = writer.writeAll(rows)
+
+                    context.contentResolver.openOutputStream(uri)?.use { outputStream ->
+                        outputStream.write(csvString.toByteArray())
+                    }
+                }
+            }
+        )
+
         // CSV download is its own user story, so the button does nothing yet
         PillButton(
             text = "Download CSV",
-            onClick = { },
+            onClick = {
+                saveFileLauncher.launch("reservation_details.csv")
+            },
             icon = Icons.Filled.Download,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
@@ -217,7 +250,8 @@ fun ShowCampsiteResultScreenPreview() {
                 description = "Random description",
                 maxOccupancy = 5,
                 tags = listOf("Lake")
-            )
+            ),
+            reservation = null
         )
     }
 }
