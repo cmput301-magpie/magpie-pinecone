@@ -1,29 +1,28 @@
 package com.example.magpie_pinecone.backend.messageClasses
 
-import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
-import com.example.magpie_pinecone.backend.entrantClasses.Entrant
-import com.example.magpie_pinecone.backend.ownerClasses.Owner
 import java.util.Date
 
 /**
- * Stores the data associated with a message.
+ * Stores the data associated with a message between an entrant and a campsite owner.
+ * Every message belongs to one reservation, so each reservation has its own conversation.
  *
- * @property id The unique id of this message
+ * @property id The unique id of this message.
+ * @property reservationID The id of the reservation this conversation is about.
+ * @property campsiteID The id of the campsite of that reservation.
+ * @property senderID The id of the user who sent this message (entrant or owner).
+ * @property senderName The sender's name when the message was sent.
+ * @property recipientID The id of the user this message was sent to.
  * @property text The message content.
- * @property sentAt The date this message was sent.
- * @property sender The owner that sent this message.
- * @property recipient The entrant that this message was sent to.
- * @property campsite The campsite this message was sent for.
+ * @property sentAt When this message was sent.
  * @constructor Creates a Message class
  */
-
-
 class Message(
     var id: String = "",
+    var reservationID: String = "",
+    var campsiteID: String = "",
+    var senderID: String = "",
+    var senderName: String = "",
+    var recipientID: String = "",
     var text: String = "",
-    var sentAt: Date? = null,
-    var sender: Owner = Owner(),
-    var recipient: Entrant = Entrant(),
-    var campsite: Campsite = Campsite()
-) {
-}
+    var sentAt: Date = Date()
+)
