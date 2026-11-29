@@ -35,6 +35,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
+import com.example.magpie_pinecone.backend.sharedDataClasses.ImageData
 import com.example.magpie_pinecone.backend.sharedDataClasses.ImageViewModel
 import com.example.magpie_pinecone.ui.components.ImageCarousel
 import com.example.magpie_pinecone.ui.components.PillButton
@@ -176,7 +177,7 @@ fun EditCampsiteScreen(
                 // Tags are typed as "River, Lake" and saved as a list
                 campsite.tags = tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }
 
-                campsite.images = imageDataList
+                campsite.images = imageDataList.toMutableList()
 
                 onSubmit(campsite)
             },

@@ -72,6 +72,7 @@ import java.util.Locale
  * MyLotteries displays the list of lotteries belonging to the owner.
  * LotteryCard displays one of the owner's lotteries.
  * MyCampsites displays the list of campsites belonging to the owner.
+ * AllCampsites displays every campsite in the app, from all owners.
  * CampsiteCard displays one of the owner's campsites.
  * CardMenuButton displays the white "..." button that opens a card's menu.
  * EmptyListMessage displays a grey message when a tab has nothing to show.
@@ -87,6 +88,7 @@ import java.util.Locale
  * the actions for that lottery or campsite.
  *
  * @param campsites Campsites owned by the owner.
+ * @param allCampsites Every campsite in the app, from all owners.
  * @param lotteries Lotteries created by the owner.
  * @param onEditLottery Opens the selected lottery for editing.
  * @param onCreateLottery Opens the screen to start a new lottery.
@@ -102,6 +104,7 @@ import java.util.Locale
 @Composable
 fun OwnerHomeScreen(
     campsites: List<Campsite>,
+    allCampsites: List<Campsite>,
     lotteries: List<Lottery>,
     onEditLottery: (Lottery) -> Unit,
     onCreateLottery: () -> Unit,
@@ -115,7 +118,7 @@ fun OwnerHomeScreen(
 ) {
     // Tab Navigation (My Campsites opens first)
     var selectedTabIndex by rememberSaveable { mutableIntStateOf(1) }
-    val tabs = listOf("My Lotteries", "My Campsites")
+    val tabs = listOf("My Lotteries", "My Campsites", "All Campsites")
 
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -166,6 +169,10 @@ fun OwnerHomeScreen(
                     onDatesBooked,
                     onViewReservations,
                     onQRCode
+                )
+                2 -> AllCampsites(
+                    allCampsites,
+                    onPreviewCampsite
                 )
             }
         }
@@ -374,6 +381,45 @@ fun MyCampsites(
                 icon = Icons.Filled.Star,
                 onClick = onViewReservations
             )
+        }
+    }
+}
+
+/**
+ * Displays every campsite in the app, including other owners' campsites.
+ * Owners can only preview these, not edit them.
+ *
+ * @param campsites All campsites in the app.
+ * @param onPreviewCampsite Opens a preview of the selected campsite.
+ */
+// made with cursor, with prompt "how can i build a tab for owners at the top next to my campsites that says all campsites" 2026-11-28
+@Composable
+fun AllCampsites(
+    campsites: List<Campsite>,
+    onPreviewCampsite: (Campsite) -> Unit
+) {
+    if (campsites.isEmpty()) {
+        EmptyListMessage(
+            text = "There are no campsites yet."
+        )
+    } else {
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(
+                start = 16.dp,
+                end = 16.dp,
+                bottom = 16.dp
+            )
+        ) {
+            items(campsites) { campsite ->
+                CampsiteCard(
+                    campsite = campsite,
+                    menuItems = listOf(
+                        "Preview" to { onPreviewCampsite(campsite) }
+                    )
+                )
+            }
         }
     }
 }
@@ -649,6 +695,7 @@ fun ShowOwnerHomeScreenPreview() {
                     rating = 5.0
                 )
             ),
+            allCampsites = emptyList(),
             onEditLottery = {},
             onCreateLottery = {},
             onViewWaitlist = {},

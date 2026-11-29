@@ -21,10 +21,10 @@ class LotteryDB {
     private val db = Firebase.firestore     // db is the reference to the database
     private val lotteriesRef = db.collection("lotteries")       // lotteriesRef is the collection of lotteries
 
-    private val lotteries = mutableStateListOf<Lottery>()       // lotteries is the local list of lotteries
+    private val lotteries = mutableListOf<Lottery>()       // lotteries is the local list of lotteries
 
     private val lotteryWinnersRef = db.collection("lotteryWinners")
-    private val lotteryWinners = mutableStateListOf<LotteryWinner>()
+    private val lotteryWinners = mutableListOf<LotteryWinner>()
 
     /**
      * init block creates a listener to watch the collection, and update the local list of lotteries
