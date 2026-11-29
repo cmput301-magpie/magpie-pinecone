@@ -44,32 +44,40 @@ class Reservation(
     /**
      * Returns reservation details formatted for CSV
      */
-    fun getCSVDetails(): List<List<String>> {
+    fun returnCSVDetails(onCSVDetails: (List<List<String>>) -> Unit) {
         val campsiteDB = CampsiteDB()
         val userDB = UserDB()
 
-        var campsite: Campsite? = null
-        var entrant: User? = null
-        var owner: User? = null
+        var campsite: Campsite?
+        var entrant: User?
+        var owner: User?
 
         val formatter = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
 
-        campsiteDB.readCampsite(campsiteID, { campsite = it })
-        userDB.readUser(entrantID, { entrant = it })
-        userDB.readUser(ownerID, { owner = it })
+        campsiteDB.readCampsite(campsiteID) { c ->
+            campsite = c
 
-        val rows = listOf(
-            listOf("Entrant", "Owner", "Campsite", "StartDate", "EndDate", "NumGuests"),
-            listOfNotNull(
-                entrant?.name,
-                owner?.name,
-                campsite?.name,
-                formatter.format(startDate),
-                formatter.format(endDate),
-                numGuests.toString()
-            )
-        )
+            userDB.readUser(entrantID) { e ->
+                entrant = e
 
-        return rows
+                userDB.readUser(ownerID) { o ->
+                    owner = o
+
+                    val rows = listOf(
+                        listOf("Entrant", "Owner", "Campsite", "StartDate", "EndDate", "NumGuests"),
+                        listOfNotNull(
+                            entrant?.name,
+                            owner?.name,
+                            campsite?.name,
+                            formatter.format(startDate),
+                            formatter.format(endDate),
+                            numGuests.toString()
+                        )
+                    )
+
+                    onCSVDetails(rows)
+                }
+            }
+        }
     }
 }

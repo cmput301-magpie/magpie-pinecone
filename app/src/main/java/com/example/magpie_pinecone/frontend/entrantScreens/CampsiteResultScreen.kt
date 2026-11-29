@@ -148,7 +148,9 @@ fun CampsiteResultScreen(
 
         val context = LocalContext.current
 
-        val rows = reservation?.getCSVDetails() ?: emptyList()
+        var rows = listOf(listOf(""))
+
+        reservation?.returnCSVDetails(onCSVDetails = { rows = it })
 
         val writer = CsvWriter()
 
