@@ -18,14 +18,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -87,6 +87,7 @@ fun CampsiteReserveScreen(
     var availableDates by remember { mutableStateOf<List<Date>>(emptyList()) }
     var isLoaded by remember { mutableStateOf(false) }  // Whether the campsite has finished loading
     var selectedDateMillis by remember { mutableStateOf<Long?>(null) }  // Picked day (UTC midnight)
+    var selectedEndDateMillis by remember { mutableStateOf<Long?>(null) }  // Last picked day (UTC midnight)
     var bookedDates by remember { mutableStateOf<List<Date>>(emptyList()) }
 
 
@@ -126,7 +127,10 @@ fun CampsiteReserveScreen(
 
             ReserveDatePicker(
                 availableDates = availableDates,
-                onDateSelected = { selectedDateMillis = it }
+                onDateSelected = { start, end ->
+                    selectedDateMillis = start
+                    selectedEndDateMillis = end
+                }
             )
 
             // Only say "no dates" after loading, so it doesn't flash on screen first
@@ -177,15 +181,16 @@ fun CampsiteReserveScreen(
                 text = "Reserve",
                 onClick = {
                     val pickedMillis = selectedDateMillis
-                    if (pickedMillis != null) {
+                    val endMillis = selectedEndDateMillis
+                    if (pickedMillis != null && endMillis != null) {
                         val day = utcMillisToLocalDate(pickedMillis)
                         // Record that this user confirmed the rules, then reserve
                         onUserAcceptedRules()
-                        onReserved(day, day)
+                        onReserved(day, utcMillisToLocalDate(endMillis))
                     }
                 },
                 containerColor = ReserveGreen,
-                enabled = checked && selectedDateMillis != null,   // Rules ticked and a day picked
+                enabled = checked && selectedDateMillis != null && selectedEndDateMillis != null,   // Rules ticked and a range picked
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
@@ -216,17 +221,17 @@ fun CampsiteReserveScreen(
 @Composable
 private fun ReserveDatePicker(
     availableDates: List<Date>,
-    onDateSelected: (Long?) -> Unit
+    onDateSelected: (Long?, Long?) -> Unit
 ) {
     key(availableDates) {
-        val datePickerState = rememberDatePickerState(
+        val datePickerState = rememberDateRangePickerState(
             initialDisplayedMonthMillis = availableDates.minOrNull()?.time,
             selectableDates = availableDatesOnly(availableDates)
         )
 
-        // Tell the screen which day is picked whenever it changes
-        LaunchedEffect(datePickerState.selectedDateMillis) {
-            onDateSelected(datePickerState.selectedDateMillis)
+        // Tell the screen which days are picked whenever they change
+        LaunchedEffect(datePickerState.selectedStartDateMillis, datePickerState.selectedEndDateMillis) {
+            onDateSelected(datePickerState.selectedStartDateMillis, datePickerState.selectedEndDateMillis)
         }
 
         Card(
@@ -236,12 +241,13 @@ private fun ReserveDatePicker(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer
             )
         ) {
-            DatePicker(
+            DateRangePicker(
                 state = datePickerState,
                 showModeToggle = false,   // Calendar only, no typing mode
                 colors = DatePickerDefaults.colors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
+                ),
+                modifier = Modifier.height(500.dp)   // Needs a set height inside the scrolling screen
             )
         }
     }
