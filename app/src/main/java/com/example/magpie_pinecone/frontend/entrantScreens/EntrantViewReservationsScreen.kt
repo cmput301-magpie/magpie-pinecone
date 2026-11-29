@@ -75,6 +75,7 @@ import java.util.Locale
 fun EntrantViewReservationsScreen(
     activeReservations: List<Reservation>,
     campsiteDB: CampsiteDB,
+    returnReservation: (Reservation?) -> Unit,
     onCancelled: (cancelledCampsite: Campsite?) -> Unit = {},
     onBack: () -> Boolean
 ) {
@@ -131,7 +132,7 @@ fun EntrantViewReservationsScreen(
 
         // Body, depending on the tab
         when (selectedTabIndex) {
-            0 -> ActiveEntrantReservations(activeReservations, campsiteDB, onCancelled)
+            0 -> ActiveEntrantReservations(activeReservations, campsiteDB, returnReservation, onCancelled)
             1 -> PastEntrantReservations(campsiteDB)
         }
     }
@@ -149,6 +150,7 @@ fun EntrantViewReservationsScreen(
 fun ActiveEntrantReservations(
     activeReservations: List<Reservation>,
     campsiteDB: CampsiteDB,
+    returnReservation: (Reservation?) -> Unit,
     onCancelled: (cancelledCampsite: Campsite?) -> Unit
 ) {
     val reservationDB = remember { ReservationDB() }
@@ -229,6 +231,7 @@ fun ActiveEntrantReservations(
                         toCancel.isCancelled = true
                         reservationDB.updateReservation(toCancel)
                         reservations = reservations - toCancel
+                        returnReservation(selectedReservation)
                         selectedReservation = null
 
                         // Pass the campsite on, so the result screen can show it
@@ -409,6 +412,7 @@ fun ShowEntrantViewReservationsScreenPreview() {
         EntrantViewReservationsScreen(
             activeReservations = listOf(),
             campsiteDB = CampsiteDB(),
+            returnReservation = {},
             onBack = { true }
         )
     }

@@ -22,6 +22,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
+import com.example.magpie_pinecone.backend.reservationClasses.Reservation
 import com.example.magpie_pinecone.ui.components.ImageCarousel
 import com.example.magpie_pinecone.ui.components.CampsiteImage
 import com.example.magpie_pinecone.ui.components.PillButton
@@ -54,7 +55,8 @@ fun CampsiteResultScreen(
     onBack: () -> Boolean,
     title: String = "Campsite Reserved/Cancelled",
     message: String = "",
-    campsite: Campsite? = null
+    campsite: Campsite? = null,
+    reservation: Reservation?
 ) {
     Column(
         modifier = Modifier
@@ -139,7 +141,9 @@ fun CampsiteResultScreen(
         // CSV download is its own user story, so the button does nothing yet
         PillButton(
             text = "Download CSV",
-            onClick = { },
+            onClick = {
+
+            },
             icon = Icons.Filled.Download,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
@@ -217,7 +221,8 @@ fun ShowCampsiteResultScreenPreview() {
                 description = "Random description",
                 maxOccupancy = 5,
                 tags = listOf("Lake")
-            )
+            ),
+            reservation = null
         )
     }
 }

@@ -113,12 +113,14 @@ class EntrantHandler {
         startDate: Date,
         endDate: Date,
         numGuests: Int = 1,
+        returnReservation: (Reservation?) -> Unit,
         onResult: (Boolean) -> Unit
     ) {
         val start = startOfDay(startDate)
         val end = startOfDay(endDate)
 
         if (campsite.ID.isEmpty() || entrantId.isEmpty() || end.before(start)) {
+            returnReservation(null)
             onResult(false)
             return
         }
@@ -130,23 +132,28 @@ class EntrantHandler {
             }
 
             if (overlaps) {
+                returnReservation(null)
                 onResult(false)
                 return@getActiveReservationsByCampsite
             }
 
+            val reservation = Reservation(
+                entrantID = entrantId,
+                ownerID = campsite.ownerId,
+                campsiteID = campsite.ID,
+                startDate = start,
+                endDate = endOfDay(end),  // Last day stays "active" until it is over
+                numGuests = numGuests,
+                termsAndConditions = true,  // The Reserve button is only enabled after the rules are accepted
+                isCancelled = false
+            )
+
             reservationDB.addReservation(
-                Reservation(
-                    entrantID = entrantId,
-                    ownerID = campsite.ownerId,
-                    campsiteID = campsite.ID,
-                    startDate = start,
-                    endDate = endOfDay(end),  // Last day stays "active" until it is over
-                    numGuests = numGuests,
-                    termsAndConditions = true,  // The Reserve button is only enabled after the rules are accepted
-                    isCancelled = false
-                ),
+                reservation,
                 onResult
             )
+
+            returnReservation(reservation)
         }
     }
 

@@ -1,8 +1,6 @@
 package com.example.magpie_pinecone
 
-import android.provider.Settings
 import android.widget.Toast
-import androidx.annotation.DrawableRes
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
@@ -10,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.res.painterResource
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -40,7 +37,6 @@ import com.example.magpie_pinecone.backend.reviewClasses.Review
 import com.example.magpie_pinecone.backend.reviewClasses.ReviewDB
 import com.example.magpie_pinecone.backend.entrantClasses.EntrantHandler
 import com.example.magpie_pinecone.backend.lotteryClasses.Lottery
-import com.example.magpie_pinecone.backend.ownerClasses.OwnerHandler
 import com.example.magpie_pinecone.backend.entrantClasses.Entrant
 import com.example.magpie_pinecone.backend.lotteryClasses.LotteryDB
 import androidx.compose.material.icons.Icons
@@ -49,15 +45,12 @@ import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavDestination.Companion.hasRoute
 import com.example.magpie_pinecone.frontend.entrantScreens.ScanQRCodeScreen
 import com.example.magpie_pinecone.frontend.entrantScreens.SettingsScreen
 import com.example.magpie_pinecone.frontend.entrantScreens.NotificationSettingsScreen
 import com.example.magpie_pinecone.ui.components.ComingSoonScreen
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.launch
 
 /*
  * EntrantApp.kt contains all relevant functions for navigating between entrant screens.
@@ -394,7 +387,8 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                                 campsite = campsiteForReservation,
                                 entrantId = androidId,
                                 startDate = startDate,
-                                endDate = endDate
+                                endDate = endDate,
+                                returnReservation = { resultReservation = it },
                             ) { success ->
                                 if (success) {
                                     resultCampsite = campsiteForReservation   // Show this campsite on the result screen
@@ -462,7 +456,8 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                     },
                     title = resultTitle,
                     message = resultMessage,
-                    campsite = resultCampsite
+                    campsite = resultCampsite,
+                    reservation = resultReservation
                 )
             }
 
@@ -487,6 +482,7 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
 
                         navController.navigate(CampsiteResult)
                     },
+                    returnReservation = { resultReservation = it },
                     onBack = {navController.popBackStack()}
                 )
             }
