@@ -48,6 +48,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.TextButton
 import com.example.magpie_pinecone.ui.theme.DeclineRed
+import com.example.magpie_pinecone.backend.UserClasses.UserDB
+
 
 /*
  * ViewReservationsScreen.kt contains all relevant functions for displaying the owner's campsite reservations.
@@ -62,6 +64,7 @@ import com.example.magpie_pinecone.ui.theme.DeclineRed
  * OwnerReservationRow displays one reservation's campsite name and dates, with an optional Reject button.
  * EmptyReservationsMessage displays a grey message when a tab has no reservations.
  * ShowViewReservationsScreenPreview displays a preview of ViewReservationsScreen for reference.
+ * OwnerReservationRow displays one reservation's campsite, entrant and dates, with optional Message and Reject buttons.
  */
 
 /**
@@ -74,6 +77,7 @@ import com.example.magpie_pinecone.ui.theme.DeclineRed
  * @param campsiteDB Database used to look up each reservation's campsite.
  * @param onReject Called when the owner confirms rejecting an active reservation.
  * @param onBack Returns to the previous screen.
+ * @param onMessage Called when the owner presses Message on an active reservation, with the entrant's name.
  */
 @Composable
 fun ViewReservationsScreen(
@@ -82,6 +86,7 @@ fun ViewReservationsScreen(
     cancelledReservations: List<Reservation> = emptyList(),
     campsiteDB: CampsiteDB,
     onReject: (Reservation) -> Unit = {},
+    onMessage: (reservation: Reservation, entrantName: String?) -> Unit = { _, _ -> },
     onBack: () -> Unit,
 ) {
     // Tab Navigation
@@ -133,7 +138,7 @@ fun ViewReservationsScreen(
 
         // Body, depending on the tab
         when (selectedTabIndex) {
-            0 -> ActiveReservations(activeReservations, campsiteDB, onReject)
+            0 -> ActiveReservations(activeReservations, campsiteDB, onReject, onMessage)
             1 -> PastReservations(pastReservations, campsiteDB)
             2 -> CancelledReservations(cancelledReservations, campsiteDB)
         }
@@ -169,26 +174,28 @@ private fun ReservationTab(
 }
 
 /**
- * Displays the owner's active reservations, each with a Reject button (US 02.08.01).
+ * Displays the owner's active reservations, each with Message (US 02.12.01) and Reject (US 02.08.01) buttons.
  *
  * @param activeReservations The owner's active reservations.
  * @param campsiteDB Database used to look up each reservation's campsite.
  * @param onReject Called when the owner confirms rejecting a reservation.
+ * @param onMessage Called when the owner presses Message, with the entrant's name.
  */
 @Composable
 fun ActiveReservations(
     activeReservations: List<Reservation>,
     campsiteDB: CampsiteDB,
-    onReject: (Reservation) -> Unit
+    onReject: (Reservation) -> Unit,
+    onMessage: (reservation: Reservation, entrantName: String?) -> Unit
 ) {
     OwnerReservationList(
         reservations = activeReservations,
         campsiteDB = campsiteDB,
         emptyText = "You have no active reservations.",
-        onReject = onReject
+        onReject = onReject,
+        onMessage = onMessage
     )
 }
-
 /**
  * Displays the owner's past reservations (US 02.07.02).
  *
@@ -233,29 +240,36 @@ fun CancelledReservations(
  * @param campsiteDB Database used to look up each reservation's campsite.
  * @param emptyText Message shown when there are no reservations.
  * @param onReject If not null, each row gets a Reject button that calls this after the owner confirms.
+ * @param onMessage If not null, each row gets a Message button that calls this.
  */
 @Composable
 private fun OwnerReservationList(
     reservations: List<Reservation>,
     campsiteDB: CampsiteDB,
     emptyText: String,
-    onReject: ((Reservation) -> Unit)? = null
+    onReject: ((Reservation) -> Unit)? = null,
+    onMessage: ((reservation: Reservation, entrantName: String?) -> Unit)? = null
 ) {
+    val userDB = remember { UserDB() }
+    // Entrant names we have looked up so far, by entrant ID
+    var entrantNames by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
     // Campsites we have looked up so far, by campsite ID
     var campsites by remember { mutableStateOf<Map<String, Campsite>>(emptyMap()) }
     // The reservation the owner picked to reject (null = none picked)
     var reservationToReject by remember { mutableStateOf<Reservation?>(null) }
 
     // Look up each campsite once (not on every redraw), so rows can show its name
+
+    // Look up each entrant once, so rows can show who made the reservation
     LaunchedEffect(reservations) {
         reservations
-            .map { it.campsiteID }
+            .map { it.entrantID }
             .distinct()
-            .filter { it !in campsites }
-            .forEach { campsiteId ->
-                campsiteDB.readCampsite(campsiteId) { campsite ->
-                    if (campsite != null) {
-                        campsites = campsites + (campsiteId to campsite)
+            .filter { it !in entrantNames }
+            .forEach { entrantId ->
+                userDB.readUser(entrantId) { user ->
+                    if (user != null) {
+                        entrantNames = entrantNames + (entrantId to user.name)
                     }
                 }
             }
@@ -283,8 +297,15 @@ private fun OwnerReservationList(
                     OwnerReservationRow(
                         reservation = reservation,
                         campsiteName = campsites[reservation.campsiteID]?.name,
+                        entrantName = entrantNames[reservation.entrantID],
                         showRejectButton = onReject != null,
-                        onReject = { reservationToReject = reservation }
+                        onReject = { reservationToReject = reservation },
+                        // Only active reservations pass onMessage, so only they get a Message button
+                        onMessage = if (onMessage != null) {
+                            { onMessage(reservation, entrantNames[reservation.entrantID]) }
+                        } else {
+                            null
+                        }
                     )
                 }
             }
@@ -324,13 +345,17 @@ private fun OwnerReservationList(
  * @param campsiteName Name of the reservation's campsite, or null while it is loading.
  * @param showRejectButton Whether to show the Reject button.
  * @param onReject Called when the owner presses Reject.
+ * @param entrantName Name of the entrant who made the reservation, or null while it is loading.
+ * @param onMessage Called when the owner presses Message. If null, no Message button is shown.
  */
 @Composable
 private fun OwnerReservationRow(
     reservation: Reservation,
     campsiteName: String?,
+    entrantName: String? = null,
     showRejectButton: Boolean = false,
-    onReject: () -> Unit = {}
+    onReject: () -> Unit = {},
+    onMessage: (() -> Unit)? = null
 ) {
     val dateFormat = remember { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
 
@@ -353,11 +378,24 @@ private fun OwnerReservationRow(
                 text = campsiteName ?: "Loading campsite...",
                 style = MaterialTheme.typography.titleMedium
             )
+
+            Text(
+                text = entrantName ?: "Loading entrant...",
+                style = MaterialTheme.typography.bodyMedium
+            )
+
             Text(
                 text = "${dateFormat.format(reservation.startDate)} - ${dateFormat.format(reservation.endDate)}",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+        }
+        if (onMessage != null) {
+            TextButton(
+                onClick = onMessage
+            ) {
+                Text("Message")
+            }
         }
 
         if (showRejectButton) {
