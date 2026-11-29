@@ -30,6 +30,9 @@ import androidx.compose.runtime.DisposableEffect
 import com.example.magpie_pinecone.backend.messageClasses.Message
 import com.example.magpie_pinecone.backend.messageClasses.buildMessageLog
 import com.example.magpie_pinecone.frontend.adminScreens.MessageLogScreen
+import com.example.magpie_pinecone.backend.notificationClasses.Notification
+import com.example.magpie_pinecone.backend.notificationClasses.buildNotificationLog
+import com.example.magpie_pinecone.frontend.adminScreens.NotificationLogScreen
 
 enum class AdminDestination(
     val route: String
@@ -216,14 +219,39 @@ fun AdminApp(androidId: String, onProfileDeleted: () -> Unit = {}) {
                         TODO("Create and link ImageBrowseScreen")
                     }
                     composable(AdminDestination.NOTIFICATION_LOG.route) {
-                        ComingSoonScreen(
-                            title = "Notification Log",
+                        var allNotifications by remember { mutableStateOf<List<Notification>>(emptyList()) }
+                        var notificationUserNames by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+                        // Load every user once, so the log can show names instead of IDs
+                        LaunchedEffect(Unit) {
+                            adminHandler.browseProfiles { users ->
+                                notificationUserNames = users.associate { it.id to it.name }
+                            }
+                        }
+
+                        // Listen for new notifications while this screen is open, and stop when it closes
+                        DisposableEffect(Unit) {
+                            val listener = adminHandler.browseNotifications { notifications ->
+                                allNotifications = notifications
+                            }
+                            onDispose {
+                                listener.remove()
+                            }
+                        }
+
+                        // Only rebuild the log when the notifications or names change
+                        val logEntries = remember(allNotifications, notificationUserNames) {
+                            buildNotificationLog(allNotifications, notificationUserNames)
+                        }
+
+                        NotificationLogScreen(
+                            entries = logEntries,
                             onBack = {
                                 navController.popBackStack()
                             }
                         )
-                        TODO("Create and link NotificationLogScreen")
                     }
+
                     composable(AdminDestination.MESSAGE_LOG.route) {
                         var allMessages by remember { mutableStateOf<List<Message>>(emptyList()) }
                         var campsitesByID by remember { mutableStateOf<Map<String, Campsite>>(emptyMap()) }

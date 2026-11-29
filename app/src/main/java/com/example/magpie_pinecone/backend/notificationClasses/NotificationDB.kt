@@ -9,6 +9,7 @@ import com.google.firebase.firestore.Source
 import kotlinx.coroutines.tasks.await
 import java.util.UUID
 import android.util.Log
+import com.google.firebase.firestore.ListenerRegistration
 
 /*
  * NotificationDB.kt contains all relevant functions for storing and retrieving notifications.
@@ -184,6 +185,37 @@ class NotificationDB(
             .addOnFailureListener { e ->
                 Log.e("NotificationDB", "Failed to send lottery result", e)
                 onResult(false)
+            }
+    }
+
+    /**
+     * Watches every notification in the database, for the admin notification log.
+     * [onResult] is called right away and again each time a notification is sent.
+     * Documents that can't be read as a Notification are skipped instead of crashing the log.
+     * Call remove() on the returned listener when the screen closes.
+     * Supports US 03.08.01.
+     */
+    fun listenToAllNotifications(
+        onResult: (List<Notification>) -> Unit
+    ): ListenerRegistration {
+        return db.collection("notifications")
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.e("NotificationDB", "Failed to read all notifications", error)
+                    return@addSnapshotListener
+                }
+
+                val notifications = mutableListOf<Notification>()
+                for (document in snapshot?.documents ?: emptyList()) {
+                    // toNotification throws if a field is missing, so skip bad documents
+                    try {
+                        notifications.add(toNotification(document))
+                    } catch (e: Exception) {
+                        Log.e("NotificationDB", "Skipping unreadable notification ${document.id}", e)
+                    }
+                }
+
+                onResult(notifications)
             }
     }
 }
