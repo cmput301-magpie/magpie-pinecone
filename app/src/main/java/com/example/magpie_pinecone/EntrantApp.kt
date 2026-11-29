@@ -1,8 +1,6 @@
 package com.example.magpie_pinecone
 
-import android.provider.Settings
 import android.widget.Toast
-import androidx.annotation.DrawableRes
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
@@ -10,7 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.res.painterResource
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -40,7 +37,6 @@ import com.example.magpie_pinecone.backend.reviewClasses.Review
 import com.example.magpie_pinecone.backend.reviewClasses.ReviewDB
 import com.example.magpie_pinecone.backend.entrantClasses.EntrantHandler
 import com.example.magpie_pinecone.backend.lotteryClasses.Lottery
-import com.example.magpie_pinecone.backend.ownerClasses.OwnerHandler
 import com.example.magpie_pinecone.backend.entrantClasses.Entrant
 import com.example.magpie_pinecone.backend.lotteryClasses.LotteryDB
 import androidx.compose.material.icons.Icons
@@ -49,7 +45,6 @@ import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.NavDestination.Companion.hasRoute
 import com.example.magpie_pinecone.backend.lotteryClasses.isWaitlistFull
@@ -58,8 +53,10 @@ import com.example.magpie_pinecone.frontend.entrantScreens.ScanQRCodeScreen
 import com.example.magpie_pinecone.frontend.entrantScreens.SettingsScreen
 import com.example.magpie_pinecone.frontend.entrantScreens.NotificationSettingsScreen
 import com.example.magpie_pinecone.ui.components.ComingSoonScreen
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.launch
+import androidx.compose.runtime.DisposableEffect
+import com.example.magpie_pinecone.backend.messageClasses.Message
+import com.example.magpie_pinecone.backend.messageClasses.MessageDB
+import com.example.magpie_pinecone.frontend.userScreens.ConversationScreen
 
 /*
  * EntrantApp.kt contains all relevant functions for navigating between entrant screens.
@@ -113,6 +110,11 @@ object ComingSoon
 
 @Serializable
 object WriteReview
+
+
+@Serializable
+object MessageOwner
+
 @Composable
 fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
     val navController = rememberNavController()
@@ -127,6 +129,7 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
     var resultTitle by remember { mutableStateOf("Campsite Reserved") }
     var resultMessage by remember { mutableStateOf("") }
     var resultCampsite by remember { mutableStateOf<Campsite?>(null) }  // Campsite shown on the result screen
+    var resultReservation by remember { mutableStateOf<Reservation?>(null) } // Reservation to be downloaded on result screen
 
     var campsiteToReserve by remember {
         mutableStateOf<Campsite?>(null)
@@ -169,6 +172,11 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
     val reservationDB = remember { ReservationDB() }
     val reviewDB = remember { ReviewDB() }
     val entrantHandler = remember { EntrantHandler() }
+    val messageDB = remember { MessageDB() }
+
+    // Message Variables: the reservation whose conversation is open, and its campsite's name
+    var reservationToMessage by remember { mutableStateOf<Reservation?>(null) }
+    var messageCampsiteName by remember { mutableStateOf("") }
 
     var lotteries by remember {
         mutableStateOf<List<Lottery>>(emptyList())
@@ -195,8 +203,8 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
     val hideNavBar =
         currentDestination?.hasRoute(CampsiteDetails::class) == true ||
                 currentDestination?.hasRoute(CampsiteReserve::class) == true ||
-                currentDestination?.hasRoute(WriteReview::class) == true
-
+                currentDestination?.hasRoute(WriteReview::class) == true ||
+                currentDestination?.hasRoute(MessageOwner::class) == true
     NavigationSuiteScaffold(
         layoutType = if (hideNavBar) {
             NavigationSuiteType.None
@@ -321,12 +329,6 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                         val currentLottery = lottery
                         if (currentLottery != null) {
                             lotteryDB.getWaitlistCount(currentLottery.id) { waitlistCount = it }
-                        } else {
-                            Toast.makeText(
-                                context,
-                                "This campsite doesn't have a lottery to enter yet.",
-                                Toast.LENGTH_LONG
-                            ).show()
                         }
                     }
 
@@ -399,6 +401,12 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                                         }
                                     }
                                 }
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    "This campsite doesn't have a lottery to enter yet.",
+                                    Toast.LENGTH_LONG
+                                ).show()
                             }
                         },
                         reviews = campsiteReviews,
@@ -433,9 +441,11 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                                 campsite = campsiteForReservation,
                                 entrantId = androidId,
                                 startDate = startDate,
-                                endDate = endDate
+                                endDate = endDate,
+                                returnReservation = { resultReservation = it },
                             ) { success ->
                                 if (success) {
+                                    campsiteDB.bookDates(campsiteForReservation.ID, startDate, endDate)
                                     resultCampsite = campsiteForReservation   // Show this campsite on the result screen
                                     resultTitle = "Campsite Reserved"
                                     resultMessage =
@@ -501,7 +511,8 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                     },
                     title = resultTitle,
                     message = resultMessage,
-                    campsite = resultCampsite
+                    campsite = resultCampsite,
+                    reservation = resultReservation
                 )
             }
 
@@ -526,8 +537,62 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
 
                         navController.navigate(CampsiteResult)
                     },
+                    returnReservation = { resultReservation = it },
+                    onMessageOwner = { reservation, campsite ->
+                        reservationToMessage = reservation
+                        messageCampsiteName = campsite?.name ?: "Message owner"
+                        navController.navigate(MessageOwner)
+                    },
                     onBack = {navController.popBackStack()}
                 )
+            }
+
+
+            composable<MessageOwner> {
+                val reservation = reservationToMessage
+
+                if (reservation == null) {
+                    // No reservation was picked, so go back
+                    LaunchedEffect(Unit) {
+                        navController.popBackStack()
+                    }
+                } else {
+                    var messages by remember { mutableStateOf<List<Message>>(emptyList()) }
+
+                    // Listen for new messages while this screen is open, and stop when it closes
+                    DisposableEffect(reservation.ID) {
+                        val listener = messageDB.listenToConversation(reservation.ID) { loaded ->
+                            messages = loaded
+                        }
+                        onDispose {
+                            listener.remove()
+                        }
+                    }
+
+                    ConversationScreen(
+                        title = messageCampsiteName,
+                        currentUserID = androidId,
+                        messages = messages,
+                        onSend = { text ->
+                            messageDB.sendMessage(
+                                reservation = reservation,
+                                senderID = androidId,
+                                senderName = curUser?.name ?: "",
+                                text = text
+                            ) { success ->
+                                // The listener shows the new message, so we only handle failure here
+                                if (!success) {
+                                    Toast.makeText(
+                                        context,
+                                        "Couldn't send your message. Please try again.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
             }
 
             composable<Profile> {

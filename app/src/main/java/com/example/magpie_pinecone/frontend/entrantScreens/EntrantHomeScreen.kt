@@ -49,7 +49,6 @@ import com.example.magpie_pinecone.ui.components.NotifsInbox
 import com.example.magpie_pinecone.ui.components.CampsiteImage
 import com.example.magpie_pinecone.ui.components.PillButton
 import com.example.magpie_pinecone.ui.components.StarRating
-import com.example.magpie_pinecone.ui.theme.LavenderSurface
 import com.example.magpie_pinecone.ui.theme.LeaveRed
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
 import com.example.magpie_pinecone.ui.theme.OutlineLavender
@@ -291,10 +290,10 @@ fun EntrantHomeScreenLotteryCard(
         shape = RoundedCornerShape(12.dp),
         border = BorderStroke(
             width = 1.dp,
-            color = OutlineLavender
+            color = MaterialTheme.colorScheme.outlineVariant
         ),
         colors = CardDefaults.cardColors(
-            containerColor = LavenderSurface
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
         ),
         elevation = CardDefaults.cardElevation(
             defaultElevation = 3.dp

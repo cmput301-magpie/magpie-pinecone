@@ -18,14 +18,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDefaults
+import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberDatePickerState
+import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -39,6 +39,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.magpie_pinecone.backend.campsiteClasses.CampsiteDB
+import com.example.magpie_pinecone.backend.reservationClasses.ReservationDB
 import com.example.magpie_pinecone.ui.components.PillButton
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
 import com.example.magpie_pinecone.ui.theme.DeclineRed
@@ -82,11 +83,15 @@ fun CampsiteReserveScreen(
 ) {
     var checked by remember { mutableStateOf(false) }   // Whether the rules box is ticked
     val campsiteDB = remember { CampsiteDB() }
+    val reservationDB = remember { ReservationDB() }
     var campsiteName by remember { mutableStateOf("Campsite") }
     var rules by remember { mutableStateOf("Loading rules...") }
     var availableDates by remember { mutableStateOf<List<Date>>(emptyList()) }
     var isLoaded by remember { mutableStateOf(false) }  // Whether the campsite has finished loading
     var selectedDateMillis by remember { mutableStateOf<Long?>(null) }  // Picked day (UTC midnight)
+    var selectedEndDateMillis by remember { mutableStateOf<Long?>(null) }  // Last picked day (UTC midnight)
+    var bookedDates by remember { mutableStateOf<List<Date>>(emptyList()) }
+
 
     // Load the campsite's name, rules and available dates
     LaunchedEffect(campsiteId) {
@@ -95,9 +100,29 @@ fun CampsiteReserveScreen(
             rules = campsite?.rulesAndPolicy?.ifBlank { null }
                 ?: "No rules provided for this campsite."
             availableDates = campsite?.availableDates ?: emptyList()
+            bookedDates = bookedDates + (campsite?.bookedDates ?: emptyList())
             isLoaded = true
         }
+
+        // The following code until val openDates is from Cursor with prompt "On reserve change the booked dates and available dates for that campsite 2026-11-29"
+        // Days covered by active reservations are booked too, including reservations made before booked dates were saved
+        reservationDB.getActiveReservationsByCampsite(campsiteId) { reservations ->
+            val reservedDays = mutableListOf<Date>()
+            reservations.forEach { reservation ->
+                val day = Calendar.getInstance().apply { time = reservation.startDate }
+                while (!day.time.after(reservation.endDate)) {
+                    reservedDays.add(day.time)
+                    day.add(Calendar.DAY_OF_YEAR, 1)
+                }
+            }
+            bookedDates = bookedDates + reservedDays
+        }
     }
+
+    // Booked days are left out of the available dates, so the calendar greys them out
+    val dayFormat = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val bookedDays = bookedDates.map { dayFormat.format(it) }.toSet()
+    val openDates = availableDates.filter { dayFormat.format(it) !in bookedDays }
 
     Column(
         modifier = Modifier
@@ -123,8 +148,11 @@ fun CampsiteReserveScreen(
             Spacer(modifier = Modifier.height(12.dp))
 
             ReserveDatePicker(
-                availableDates = availableDates,
-                onDateSelected = { selectedDateMillis = it }
+                availableDates = openDates,
+                onDateSelected = { start, end ->
+                    selectedDateMillis = start
+                    selectedEndDateMillis = end
+                }
             )
 
             // Only say "no dates" after loading, so it doesn't flash on screen first
@@ -175,15 +203,16 @@ fun CampsiteReserveScreen(
                 text = "Reserve",
                 onClick = {
                     val pickedMillis = selectedDateMillis
-                    if (pickedMillis != null) {
+                    val endMillis = selectedEndDateMillis
+                    if (pickedMillis != null && endMillis != null) {
                         val day = utcMillisToLocalDate(pickedMillis)
                         // Record that this user confirmed the rules, then reserve
                         onUserAcceptedRules()
-                        onReserved(day, day)
+                        onReserved(day, utcMillisToLocalDate(endMillis))
                     }
                 },
                 containerColor = ReserveGreen,
-                enabled = checked && selectedDateMillis != null,   // Rules ticked and a day picked
+                enabled = checked && selectedDateMillis != null && selectedEndDateMillis != null,   // Rules ticked and a range picked
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
@@ -214,17 +243,17 @@ fun CampsiteReserveScreen(
 @Composable
 private fun ReserveDatePicker(
     availableDates: List<Date>,
-    onDateSelected: (Long?) -> Unit
+    onDateSelected: (Long?, Long?) -> Unit
 ) {
     key(availableDates) {
-        val datePickerState = rememberDatePickerState(
+        val datePickerState = rememberDateRangePickerState(
             initialDisplayedMonthMillis = availableDates.minOrNull()?.time,
             selectableDates = availableDatesOnly(availableDates)
         )
 
-        // Tell the screen which day is picked whenever it changes
-        LaunchedEffect(datePickerState.selectedDateMillis) {
-            onDateSelected(datePickerState.selectedDateMillis)
+        // Tell the screen which days are picked whenever they change
+        LaunchedEffect(datePickerState.selectedStartDateMillis, datePickerState.selectedEndDateMillis) {
+            onDateSelected(datePickerState.selectedStartDateMillis, datePickerState.selectedEndDateMillis)
         }
 
         Card(
@@ -234,12 +263,13 @@ private fun ReserveDatePicker(
                 containerColor = MaterialTheme.colorScheme.surfaceContainer
             )
         ) {
-            DatePicker(
+            DateRangePicker(
                 state = datePickerState,
                 showModeToggle = false,   // Calendar only, no typing mode
                 colors = DatePickerDefaults.colors(
                     containerColor = MaterialTheme.colorScheme.surfaceContainer
-                )
+                ),
+                modifier = Modifier.height(500.dp)   // Needs a set height inside the scrolling screen
             )
         }
     }

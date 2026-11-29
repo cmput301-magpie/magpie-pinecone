@@ -61,6 +61,7 @@ import java.util.Locale
  * ReservationRow displays one reservation's campsite name and dates, with an optional Cancel button.
  * EmptyReservationsMessage displays a grey message when a tab has no reservations.
  * ShowEntrantViewReservationsScreenPreview displays a preview of EntrantViewReservationsScreen for reference.
+ * ReservationRow displays one reservation's campsite name and dates, with optional Message and Cancel buttons.
  */
 
 /**
@@ -70,12 +71,15 @@ import java.util.Locale
  * @param campsiteDB Database used to look up each reservation's campsite.
  * @param onCancelled Called after a reservation is cancelled, with the cancelled campsite if it was found.
  * @param onBack Returns to the previous screen.
+ * @param onMessageOwner Called when the entrant presses Message on an active reservation.
  */
 @Composable
 fun EntrantViewReservationsScreen(
     activeReservations: List<Reservation>,
     campsiteDB: CampsiteDB,
+    returnReservation: (Reservation?) -> Unit,
     onCancelled: (cancelledCampsite: Campsite?) -> Unit = {},
+    onMessageOwner: (reservation: Reservation, campsite: Campsite?) -> Unit = { _, _ -> },
     onBack: () -> Boolean
 ) {
     // Tab Navigation
@@ -131,7 +135,7 @@ fun EntrantViewReservationsScreen(
 
         // Body, depending on the tab
         when (selectedTabIndex) {
-            0 -> ActiveEntrantReservations(activeReservations, campsiteDB, onCancelled)
+            0 -> ActiveEntrantReservations(activeReservations, campsiteDB, returnReservation, onCancelled, onMessageOwner)
             1 -> PastEntrantReservations(campsiteDB)
         }
     }
@@ -149,7 +153,9 @@ fun EntrantViewReservationsScreen(
 fun ActiveEntrantReservations(
     activeReservations: List<Reservation>,
     campsiteDB: CampsiteDB,
-    onCancelled: (cancelledCampsite: Campsite?) -> Unit
+    returnReservation: (Reservation?) -> Unit,
+    onCancelled: (cancelledCampsite: Campsite?) -> Unit,
+    onMessageOwner: (reservation: Reservation, campsite: Campsite?) -> Unit
 ) {
     val reservationDB = remember { ReservationDB() }
     // Android ID is the user's ID (same as ProfileScreen)
@@ -209,7 +215,8 @@ fun ActiveEntrantReservations(
                     ReservationRow(
                         reservation = reservation,
                         campsiteName = campsites[reservation.campsiteID]?.name,
-                        onCancel = { selectedReservation = reservation }
+                        onCancel = { selectedReservation = reservation },
+                        onMessage = { onMessageOwner(reservation, campsites[reservation.campsiteID]) }
                     )
                 }
             }
@@ -229,6 +236,7 @@ fun ActiveEntrantReservations(
                         toCancel.isCancelled = true
                         reservationDB.updateReservation(toCancel)
                         reservations = reservations - toCancel
+                        returnReservation(selectedReservation)
                         selectedReservation = null
 
                         // Pass the campsite on, so the result screen can show it
@@ -328,12 +336,14 @@ fun PastEntrantReservations(
  * @param reservation Reservation shown in this row.
  * @param campsiteName Name of the reservation's campsite, or null while it is loading.
  * @param onCancel Called when the entrant presses Cancel. If null, no Cancel button is shown.
+ * @param onMessage Called when the entrant presses Message. If null, no Message button is shown.
  */
 @Composable
 private fun ReservationRow(
     reservation: Reservation,
     campsiteName: String?,
-    onCancel: (() -> Unit)? = null
+    onCancel: (() -> Unit)? = null,
+    onMessage: (() -> Unit)? = null
 ) {
     val dateFormat = remember { SimpleDateFormat("MMM d, yyyy", Locale.getDefault()) }
 
@@ -373,6 +383,14 @@ private fun ReservationRow(
                 Text("Cancel")
             }
         }
+        // Only active reservations pass onMessage, so only they get a Message button
+        if (onMessage != null) {
+            TextButton(
+                onClick = onMessage
+            ) {
+                Text("Message")
+            }
+        }
     }
 }
 
@@ -409,6 +427,7 @@ fun ShowEntrantViewReservationsScreenPreview() {
         EntrantViewReservationsScreen(
             activeReservations = listOf(),
             campsiteDB = CampsiteDB(),
+            returnReservation = {},
             onBack = { true }
         )
     }

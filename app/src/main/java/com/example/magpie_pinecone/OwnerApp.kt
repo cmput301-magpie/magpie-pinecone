@@ -61,6 +61,12 @@ import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import androidx.compose.runtime.DisposableEffect
+import com.example.magpie_pinecone.backend.messageClasses.Message
+import com.example.magpie_pinecone.backend.messageClasses.MessageDB
+import com.example.magpie_pinecone.frontend.userScreens.ConversationScreen
+import android.widget.Toast
+import androidx.compose.ui.platform.LocalContext
 
 /*
  * OwnerApp.kt contains all relevant functions for navigating between campsite owner screens.
@@ -103,12 +109,14 @@ object WaitingList
 object OwnerNotifications
 @Serializable
 object ComposeOwnerNotification
-
+@Serializable
+object OwnerMessageEntrant
 @Serializable
 data class CampsiteQRCodeRoute(
     val campsiteID: String,
     val campsiteName: String
 )
+
 
 @Composable
 fun OwnerApp(androidId: String) {
@@ -124,6 +132,7 @@ fun OwnerApp(androidId: String) {
     var campsiteForDates by remember { mutableStateOf<Campsite?>(null) }
     var campsiteReservations by remember { mutableStateOf<List<Reservation>>(emptyList()) }
     var campsites by remember { mutableStateOf<List<Campsite>>(emptyList()) }
+    var allCampsites by remember { mutableStateOf<List<Campsite>>(emptyList()) }
 
     // Reservation Variables
     var activeReservations by remember { mutableStateOf<List<Reservation>>(emptyList()) }
@@ -131,7 +140,20 @@ fun OwnerApp(androidId: String) {
     var cancelledReservations by remember { mutableStateOf<List<Reservation>>(emptyList()) }
 
     val userDB = remember { UserDB() }
+    val context = LocalContext.current
+    val messageDB = remember { MessageDB() }
 
+    // Message Variables: the reservation whose conversation is open, the entrant's name, and the owner's name
+    var reservationToMessage by remember { mutableStateOf<Reservation?>(null) }
+    var messageTitle by remember { mutableStateOf("") }
+    var ownerName by remember { mutableStateOf("") }
+
+    // Load the owner's name once, so messages show who sent them
+    LaunchedEffect(Unit) {
+        userDB.readUser(androidId) { user ->
+            ownerName = user?.name ?: ""
+        }
+    }
     // IDs of the entrants on the waitlist being viewed, and the users loaded from them
     var waitlistIds by remember { mutableStateOf<List<String>>(emptyList()) }
     var waitlistEntrants by remember { mutableStateOf<List<User>>(emptyList()) }
@@ -174,7 +196,12 @@ fun OwnerApp(androidId: String) {
     // Screen is horizontal (i.e. tablet screen) -> sidebar
     NavigationSuiteScaffold(
         // Always show the normal bottom bar, like Figma
-        layoutType = NavigationSuiteType.NavigationBar,
+        // Hide the nav bar on the chat screen, so the keyboard and text box have room
+        layoutType = if (currentDestination?.hasRoute(OwnerMessageEntrant::class) == true) {
+            NavigationSuiteType.None
+        } else {
+            NavigationSuiteType.NavigationBar
+        },
         navigationSuiteItems = {
             OwnerDestination.entries.forEach { destination ->
                 item(
@@ -234,11 +261,13 @@ fun OwnerApp(androidId: String) {
                     ) {
                         campsites = it
                     }
+                    campsiteDB.getAllCampsites { allCampsites = it }
                 }
 
                 OwnerHomeScreen(
                     lotteries = lotteries,
                     campsites = campsites,
+                    allCampsites = allCampsites,
                     onEditLottery = { lottery ->
                         lotteryToEdit = lottery
                         navController.navigate(route = EditLottery)
@@ -359,6 +388,7 @@ fun OwnerApp(androidId: String) {
                     isEdit = existing != null,
                     lottery = lottery,
                     availableCampsites = campsites,
+                    allCampsites = allCampsites,
                     onBack = { navController.popBackStack() },
                     onSubmit = { submitted ->
                         if (existing != null) {
@@ -447,8 +477,61 @@ fun OwnerApp(androidId: String) {
                         activeReservations = activeReservations - reservation
                         cancelledReservations = cancelledReservations + reservation
                     },
+                    onMessage = { reservation, entrantName ->
+                        reservationToMessage = reservation
+                        messageTitle = entrantName ?: "Message entrant"
+                        navController.navigate(OwnerMessageEntrant)
+                    },
                     onBack = { navController.popBackStack() }
                 )
+            }
+
+            composable<OwnerMessageEntrant> {
+                val reservation = reservationToMessage
+
+                if (reservation == null) {
+                    // No reservation was picked, so go back
+                    LaunchedEffect(Unit) {
+                        navController.popBackStack()
+                    }
+                } else {
+                    var messages by remember { mutableStateOf<List<Message>>(emptyList()) }
+
+                    // Listen for new messages while this screen is open, and stop when it closes
+                    DisposableEffect(reservation.ID) {
+                        val listener = messageDB.listenToConversation(reservation.ID) { loaded ->
+                            messages = loaded
+                        }
+                        onDispose {
+                            listener.remove()
+                        }
+                    }
+
+                    ConversationScreen(
+                        title = messageTitle,
+                        currentUserID = androidId,
+                        messages = messages,
+                        onSend = { text ->
+                            // sendMessage sends it only to this reservation's entrant
+                            messageDB.sendMessage(
+                                reservation = reservation,
+                                senderID = androidId,
+                                senderName = ownerName,
+                                text = text
+                            ) { success ->
+                                // The listener shows the new message, so we only handle failure here
+                                if (!success) {
+                                    Toast.makeText(
+                                        context,
+                                        "Couldn't send your message. Please try again.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
             }
 
             composable<WaitingList> {

@@ -257,7 +257,7 @@ class LotteryDB(
                 }
         }
 
-        entrantRef.get()
+        lotteryRef.get()
             .addOnSuccessListener { lotterySnapshot ->
                 if (!lotterySnapshot.exists()) {
                     onResult(false)

@@ -10,6 +10,26 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.magpie_pinecone.frontend.adminScreens.AdminHomeScreen
 import com.example.magpie_pinecone.ui.components.ComingSoonScreen
+import android.widget.Toast
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import com.example.magpie_pinecone.backend.adminClasses.AdminHandler
+import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
+import com.example.magpie_pinecone.backend.campsiteClasses.CampsiteDB
+import com.example.magpie_pinecone.backend.reviewClasses.Review
+import com.example.magpie_pinecone.frontend.adminScreens.CampsiteBrowseScreen
+import com.example.magpie_pinecone.frontend.adminScreens.CampsiteReviewsScreen
+import androidx.compose.runtime.saveable.rememberSaveable
+import com.example.magpie_pinecone.frontend.adminScreens.EntrantViewScreen
+import com.example.magpie_pinecone.frontend.adminScreens.OwnerViewScreen
+import androidx.compose.runtime.DisposableEffect
+import com.example.magpie_pinecone.backend.messageClasses.Message
+import com.example.magpie_pinecone.backend.messageClasses.buildMessageLog
+import com.example.magpie_pinecone.frontend.adminScreens.MessageLogScreen
 
 enum class AdminDestination(
     val route: String
@@ -20,107 +40,228 @@ enum class AdminDestination(
     IMAGES("browseImages"),
     NOTIFICATION_LOG("browseNotifications"),
     MESSAGE_LOG("browseMessages"),
-    USE_AS_ENTRANT("adminEntrantView"),
-    USE_AS_OWNER("adminOwnerView")
+    CAMPSITE_REVIEWS("adminCampsiteReviews")
+}
+
+/**
+ * Which app the admin is using: their admin dashboard, or acting as an entrant or owner.
+ */
+enum class AdminViewMode {
+    ADMIN,
+    ENTRANT,
+    OWNER
 }
 
 @Composable
-fun AdminApp(androidId: String) {
+fun AdminApp(androidId: String, onProfileDeleted: () -> Unit = {}) {
     val navController = rememberNavController()
 
-    Scaffold { paddingValues ->
-        NavHost(
-            navController = navController,
-            startDestination = AdminDestination.HOME.route,
-            modifier = Modifier.fillMaxSize().padding(paddingValues)
-        ) {
-            composable(AdminDestination.HOME.route) {
-                AdminHomeScreen(
-                    onCampsiteBrowse = {
-                        navController.navigate(AdminDestination.CAMPSITES.route)
-                    },
-                    onProfileBrowse = {
-                        navController.navigate(AdminDestination.PROFILES.route)
-                    },
-                    onImageBrowse = {
-                        navController.navigate(AdminDestination.IMAGES.route)
-                    },
-                    onNotificationLog = {
-                        navController.navigate(AdminDestination.NOTIFICATION_LOG.route)
-                    },
-                    onMessageLog = {
-                        navController.navigate(AdminDestination.MESSAGE_LOG.route)
-                    },
-                    onEntrantView = {
-                        navController.navigate(AdminDestination.USE_AS_ENTRANT.route)
-                    },
-                    onOwnerView = {
-                        navController.navigate(AdminDestination.USE_AS_OWNER.route)
-                    }
-                )
+    // Which app is showing. rememberSaveable keeps it when the phone rotates.
+    var viewMode by rememberSaveable { mutableStateOf(AdminViewMode.ADMIN) }
+
+    val context = LocalContext.current
+    val adminHandler = remember { AdminHandler() }
+    val campsiteDB = remember { CampsiteDB() }
+
+    var allCampsites by remember { mutableStateOf<List<Campsite>>(emptyList()) }
+    var selectedCampsite by remember { mutableStateOf<Campsite?>(null) }  // Campsite whose reviews are open
+    var campsiteReviews by remember { mutableStateOf<List<Review>>(emptyList()) }
+
+    // Reloads a campsite's reviews and its average rating (used when opening the screen and after removing)
+    fun refreshCampsiteReviews(campsiteID: String) {
+        adminHandler.browseReviews(campsiteID) { campsiteReviews = it }
+        campsiteDB.readCampsite(campsiteID) { freshCampsite ->
+            if (freshCampsite != null) {
+                selectedCampsite = freshCampsite
             }
-            composable(AdminDestination.CAMPSITES.route) {
-                ComingSoonScreen(
-                    title = "Browse Pinecone Campsites",
-                    onBack = {
-                        navController.popBackStack()
+        }
+    }
+
+    // Show the admin dashboard, or the entrant/owner app when the admin is acting as one
+    when (viewMode) {
+        AdminViewMode.ENTRANT -> {
+            EntrantViewScreen(
+                androidId = androidId,
+                onBackToAdmin = { viewMode = AdminViewMode.ADMIN },
+                onProfileDeleted = onProfileDeleted
+            )
+        }
+
+        AdminViewMode.OWNER -> {
+            OwnerViewScreen(
+                androidId = androidId,
+                onBackToAdmin = { viewMode = AdminViewMode.ADMIN }
+            )
+        }
+
+        AdminViewMode.ADMIN -> {
+            Scaffold { paddingValues ->
+                NavHost(
+                    navController = navController,
+                    startDestination = AdminDestination.HOME.route,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(paddingValues)
+                ) {
+                    composable(AdminDestination.HOME.route) {
+                        AdminHomeScreen(
+                            onCampsiteBrowse = {
+                                navController.navigate(AdminDestination.CAMPSITES.route)
+                            },
+                            onProfileBrowse = {
+                                navController.navigate(AdminDestination.PROFILES.route)
+                            },
+                            onImageBrowse = {
+                                navController.navigate(AdminDestination.IMAGES.route)
+                            },
+                            onNotificationLog = {
+                                navController.navigate(AdminDestination.NOTIFICATION_LOG.route)
+                            },
+                            onMessageLog = {
+                                navController.navigate(AdminDestination.MESSAGE_LOG.route)
+                            },
+                            onEntrantView = {
+                                viewMode = AdminViewMode.ENTRANT
+                            },
+                            onOwnerView = {
+                                viewMode = AdminViewMode.OWNER
+                            }
+                        )
                     }
-                )
-                TODO("Create and link CampsiteBrowseScreen")
-            }
-            composable(AdminDestination.PROFILES.route) {
-                ComingSoonScreen(
-                    title = "Browse Pinecone Profiles",
-                    onBack = {
-                        navController.popBackStack()
+                    composable(AdminDestination.CAMPSITES.route) {
+                        // Load every campsite each time this screen is shown
+                        LaunchedEffect(Unit) {
+                            adminHandler.browseCampsites { allCampsites = it }
+                        }
+
+                        CampsiteBrowseScreen(
+                            campsites = allCampsites,
+                            onBack = {
+                                navController.popBackStack()
+                            },
+                            onCampsiteClick = { campsite ->
+                                selectedCampsite = campsite
+                                navController.navigate(AdminDestination.CAMPSITE_REVIEWS.route)
+                            }
+                        )
                     }
-                )
-                TODO("Create and link ProfileBrowseScreen")
-            }
-            composable(AdminDestination.IMAGES.route) {
-                ComingSoonScreen(
-                    title = "Browse Pinecone Images",
-                    onBack = {
-                        navController.popBackStack()
+                    composable(AdminDestination.CAMPSITE_REVIEWS.route) {
+                        val campsite = selectedCampsite
+
+                        if (campsite == null) {
+                            // No campsite was picked, so go back to the list
+                            LaunchedEffect(Unit) {
+                                navController.popBackStack()
+                            }
+                        } else {
+                            // Runs each time this screen is shown
+                            LaunchedEffect(campsite.ID) {
+                                campsiteReviews =
+                                    emptyList()  // Don't flash the previous campsite's reviews
+                                refreshCampsiteReviews(campsite.ID)
+                            }
+
+                            CampsiteReviewsScreen(
+                                campsite = campsite,
+                                reviews = campsiteReviews,
+                                onBack = {
+                                    navController.popBackStack()
+                                },
+                                onRemoveRating = { review ->
+                                    adminHandler.removeRating(review) { success ->
+                                        if (success) {
+                                            refreshCampsiteReviews(campsite.ID)  // Show the new average
+                                        } else {
+                                            Toast.makeText(
+                                                context,
+                                                "Couldn't remove the rating. Please try again.",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
+                                    }
+                                },
+                                onRemoveReview = { review ->
+                                    adminHandler.removeReview(review) { success ->
+                                        if (success) {
+                                            refreshCampsiteReviews(campsite.ID)  // Review disappears from the list
+                                        } else {
+                                            Toast.makeText(
+                                                context,
+                                                "Couldn't remove the review. Please try again.",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
+                                    }
+                                }
+                            )
+                        }
                     }
-                )
-                TODO("Create and link ImageBrowseScreen")
-            }
-            composable(AdminDestination.NOTIFICATION_LOG.route) {
-                ComingSoonScreen(
-                    title = "Notification Log",
-                    onBack = {
-                        navController.popBackStack()
+
+                    composable(AdminDestination.PROFILES.route) {
+                        ComingSoonScreen(
+                            title = "Browse Pinecone Profiles",
+                            onBack = {
+                                navController.popBackStack()
+                            }
+                        )
+                        TODO("Create and link ProfileBrowseScreen")
                     }
-                )
-                TODO("Create and link NotificationLogScreen")
-            }
-            composable(AdminDestination.MESSAGE_LOG.route) {
-                ComingSoonScreen(
-                    title = "Message Log",
-                    onBack = {
-                        navController.popBackStack()
+                    composable(AdminDestination.IMAGES.route) {
+                        ComingSoonScreen(
+                            title = "Browse Pinecone Images",
+                            onBack = {
+                                navController.popBackStack()
+                            }
+                        )
+                        TODO("Create and link ImageBrowseScreen")
                     }
-                )
-                TODO("Create and link MessageLogScreen")
-            }
-            composable(AdminDestination.USE_AS_ENTRANT.route) {
-                ComingSoonScreen(
-                    title = "Entrant View",
-                    onBack = {
-                        navController.popBackStack()
+                    composable(AdminDestination.NOTIFICATION_LOG.route) {
+                        ComingSoonScreen(
+                            title = "Notification Log",
+                            onBack = {
+                                navController.popBackStack()
+                            }
+                        )
+                        TODO("Create and link NotificationLogScreen")
                     }
-                )
-                TODO("Create and link EntrantViewScreen")
-            }
-            composable(AdminDestination.USE_AS_OWNER.route) {
-                ComingSoonScreen(
-                    title = "Owner View",
-                    onBack = {
-                        navController.popBackStack()
+                    composable(AdminDestination.MESSAGE_LOG.route) {
+                        var allMessages by remember { mutableStateOf<List<Message>>(emptyList()) }
+                        var campsitesByID by remember { mutableStateOf<Map<String, Campsite>>(emptyMap()) }
+                        var userNames by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+                        // Load every campsite and user once, so the log can show names
+                        LaunchedEffect(Unit) {
+                            adminHandler.browseCampsites { campsites ->
+                                campsitesByID = campsites.associateBy { it.ID }
+                            }
+                            adminHandler.browseProfiles { users ->
+                                userNames = users.associate { it.id to it.name }
+                            }
+                        }
+
+                        // Listen for new messages while this screen is open, and stop when it closes
+                        DisposableEffect(Unit) {
+                            val listener = adminHandler.browseMessages { messages ->
+                                allMessages = messages
+                            }
+                            onDispose {
+                                listener.remove()
+                            }
+                        }
+
+                        // Only rebuild the log when the messages, campsites or names change
+                        val logEntries = remember(allMessages, campsitesByID, userNames) {
+                            buildMessageLog(allMessages, campsitesByID, userNames)
+                        }
+
+                        MessageLogScreen(
+                            entries = logEntries,
+                            onBack = {
+                                navController.popBackStack()
+                            }
+                        )
                     }
-                )
-                TODO("Create and link OwnerViewScreen")
+                }
             }
         }
     }

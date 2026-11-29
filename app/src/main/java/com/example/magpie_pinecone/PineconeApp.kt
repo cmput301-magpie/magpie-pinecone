@@ -70,7 +70,7 @@ fun PineconeApp(androidId: String) {
         StartState.NONE -> NewUserApp(onUserSignedUp = { state = StartState.LOADING })
         StartState.ENTRANT -> EntrantApp(androidId, onProfileDeleted = { state = StartState.ACCOUNT_DELETED })
         StartState.OWNER -> OwnerApp(androidId)
-        StartState.ADMIN -> AdminApp(androidId)
+        StartState.ADMIN -> AdminApp(androidId, onProfileDeleted = { state = StartState.ACCOUNT_DELETED })
         StartState.ACCOUNT_DELETED -> {
             AccountDeletedScreen(
                 onBackToWelcome = {

@@ -80,6 +80,40 @@ class CampsiteDB {
             }
     }
 
+    /*
+    The function bookDates is from Cursor, with prompt: "On reserve change the booked dates and available dates for that campsite" 2026-11-29
+     */
+    /**
+     * Moves the days from [startDate] to [endDate] (both included) from the campsite's
+     * available dates to its booked dates
+     */
+    fun bookDates(
+        campsiteID: String,
+        startDate: Date,
+        endDate: Date
+    ) {
+        readCampsite(campsiteID) { campsite ->
+            if (campsite == null) {
+                return@readCampsite
+            }
+
+            val startMillis = localDateToUtcMillis(startDate)
+            val endMillis = localDateToUtcMillis(endDate)
+            val newlyBooked = campsite.availableDates.filter {
+                localDateToUtcMillis(it) in startMillis..endMillis
+            }
+
+            campsitesCollection.document(campsiteID)
+                .update(
+                    "availableDates", campsite.availableDates - newlyBooked.toSet(),
+                    "bookedDates", campsite.bookedDates + newlyBooked
+                )
+                .addOnFailureListener { exception ->
+                    Log.e("CampsiteDB", "Failed to book campsite dates", exception)
+                }
+        }
+    }
+
     /**
      * Fetch a [campsite] from the database
      */
