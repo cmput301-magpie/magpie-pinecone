@@ -71,6 +71,7 @@ import androidx.compose.ui.platform.LocalContext
 /*
  * OwnerApp.kt contains all relevant functions for navigating between campsite owner screens.
  * Additionally, OwnerApp.kt stores persistent data for use across campsite owner screens.
+ * Single-lottery and combined history use the same notification screen.
  * Notification delivery and history retrieval are coordinated by NotificationController.
  *
  * Composable Functions:
@@ -107,6 +108,8 @@ object ViewReservations
 object WaitingList
 @Serializable
 object OwnerNotifications
+@Serializable
+object AllOwnerNotifications
 @Serializable
 object ComposeOwnerNotification
 @Serializable
@@ -180,6 +183,7 @@ fun OwnerApp(androidId: String) {
 
     val onNotificationScreen =
         currentDestination?.hasRoute<OwnerNotifications>() == true ||
+                currentDestination?.hasRoute<AllOwnerNotifications>() == true ||
                 currentDestination?.hasRoute<ComposeOwnerNotification>() == true
 
     // Prevent leaving the composition screen during an active or interrupted send.
@@ -307,6 +311,9 @@ fun OwnerApp(androidId: String) {
                                 campsiteName = campsite.name
                             )
                         )
+                    },
+                    onViewAllNotifications = {
+                        navController.navigate(AllOwnerNotifications) { launchSingleTop = true }
                     },
                     onViewNotifications = { lottery ->
                         lotteryToNotify = lottery
@@ -557,6 +564,24 @@ fun OwnerApp(androidId: String) {
                         onBack = { navController.popBackStack() }
                     )
                 }
+            }
+
+            composable<AllOwnerNotifications> {
+                LaunchedEffect(androidId, historyRefresh) {
+                    notificationController.loadHistory(androidId)
+                }
+                val combinedHistory = historyState.lotteryId == null
+                val lotteryNames = remember(lotteries) {
+                    lotteries.associate { it.id to notificationLotteryName(it) }
+                }
+                OwnerNotificationsScreen(
+                    lotteryNames = lotteryNames,
+                    notifications = if (combinedHistory) historyState.notifications else emptyList(),
+                    isLoading = !combinedHistory || historyState.isLoading,
+                    errorMessage = if (combinedHistory) historyState.errorMessage else null,
+                    onRetry = { historyRefresh++ },
+                    onBack = { navController.popBackStack() }
+                )
             }
 
             composable<OwnerNotifications> {

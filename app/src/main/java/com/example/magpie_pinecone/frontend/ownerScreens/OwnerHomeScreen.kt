@@ -21,6 +21,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.AddCircleOutline
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -53,6 +54,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
 import com.example.magpie_pinecone.backend.lotteryClasses.Lottery
+import com.example.magpie_pinecone.ui.components.PillButton
 import com.example.magpie_pinecone.ui.components.CampsiteImage
 import com.example.magpie_pinecone.ui.components.StarRating
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
@@ -67,7 +69,7 @@ import java.util.Locale
  * Composable Functions:
  * OwnerHomeScreen displays the owner home screen (landing page).
  * OwnerWelcomeBanner displays the purple welcome banner at the top of the screen.
- * MyLotteries displays the list of lotteries belonging to the owner.
+ * The My Lotteries tab links to all sent notifications and lists the owner’s lotteries.
  * LotteryCard displays one of the owner's lotteries.
  * MyCampsites displays the list of campsites belonging to the owner.
  * AllCampsites displays every campsite in the app, from all owners.
@@ -92,6 +94,7 @@ import java.util.Locale
  * @param onCreateLottery Opens the screen to start a new lottery.
  * @param onViewWaitlist Opens the waiting list of the selected lottery.
  * @param onViewNotifications Opens the notifications of the selected lottery.
+ * @param onViewAllNotifications Opens sent history across all lotteries.
  * @param onEditCampsite Opens the selected campsite for editing.
  * @param onCreateCampsite Opens the screen to register a new campsite.
  * @param onPreviewCampsite Opens a preview of the selected campsite.
@@ -114,8 +117,9 @@ fun OwnerHomeScreen(
     onDatesBooked: (Campsite) -> Unit,
     onViewReservations: () -> Unit,
     onQRCode: (Campsite) -> Unit,
-    onViewNotifications: ((Lottery) -> Unit)? = null)
-{
+    onViewNotifications: ((Lottery) -> Unit)? = null,
+    onViewAllNotifications: (() -> Unit)? = null
+) {
     // Tab Navigation (My Campsites opens first)
     var selectedTabIndex by rememberSaveable { mutableIntStateOf(1) }
     val tabs = listOf("My Lotteries", "My Campsites", "All Campsites")
@@ -146,6 +150,15 @@ fun OwnerHomeScreen(
                     Text(label)
                 }
             }
+        }
+
+        if (selectedTabIndex == 0 && onViewAllNotifications != null) {
+            PillButton(
+                text = "All Notifications",
+                icon = Icons.Outlined.Notifications,
+                onClick = onViewAllNotifications,
+                modifier = Modifier.padding(bottom = 8.dp)
+            )
         }
 
         // Body, depending on the tab. weight(1f) gives it the rest of the screen.
