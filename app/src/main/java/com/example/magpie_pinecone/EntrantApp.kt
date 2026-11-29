@@ -53,6 +53,10 @@ import com.example.magpie_pinecone.frontend.entrantScreens.ScanQRCodeScreen
 import com.example.magpie_pinecone.frontend.entrantScreens.SettingsScreen
 import com.example.magpie_pinecone.frontend.entrantScreens.NotificationSettingsScreen
 import com.example.magpie_pinecone.ui.components.ComingSoonScreen
+import androidx.compose.runtime.DisposableEffect
+import com.example.magpie_pinecone.backend.messageClasses.Message
+import com.example.magpie_pinecone.backend.messageClasses.MessageDB
+import com.example.magpie_pinecone.frontend.userScreens.ConversationScreen
 
 /*
  * EntrantApp.kt contains all relevant functions for navigating between entrant screens.
@@ -106,6 +110,11 @@ object ComingSoon
 
 @Serializable
 object WriteReview
+
+
+@Serializable
+object MessageOwner
+
 @Composable
 fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
     val navController = rememberNavController()
@@ -163,6 +172,11 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
     val reservationDB = remember { ReservationDB() }
     val reviewDB = remember { ReviewDB() }
     val entrantHandler = remember { EntrantHandler() }
+    val messageDB = remember { MessageDB() }
+
+    // Message Variables: the reservation whose conversation is open, and its campsite's name
+    var reservationToMessage by remember { mutableStateOf<Reservation?>(null) }
+    var messageCampsiteName by remember { mutableStateOf("") }
 
     var lotteries by remember {
         mutableStateOf<List<Lottery>>(emptyList())
@@ -189,8 +203,8 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
     val hideNavBar =
         currentDestination?.hasRoute(CampsiteDetails::class) == true ||
                 currentDestination?.hasRoute(CampsiteReserve::class) == true ||
-                currentDestination?.hasRoute(WriteReview::class) == true
-
+                currentDestination?.hasRoute(WriteReview::class) == true ||
+                currentDestination?.hasRoute(MessageOwner::class) == true
     NavigationSuiteScaffold(
         layoutType = if (hideNavBar) {
             NavigationSuiteType.None
@@ -523,8 +537,61 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                         navController.navigate(CampsiteResult)
                     },
                     returnReservation = { resultReservation = it },
+                    onMessageOwner = { reservation, campsite ->
+                        reservationToMessage = reservation
+                        messageCampsiteName = campsite?.name ?: "Message owner"
+                        navController.navigate(MessageOwner)
+                    },
                     onBack = {navController.popBackStack()}
                 )
+            }
+
+
+            composable<MessageOwner> {
+                val reservation = reservationToMessage
+
+                if (reservation == null) {
+                    // No reservation was picked, so go back
+                    LaunchedEffect(Unit) {
+                        navController.popBackStack()
+                    }
+                } else {
+                    var messages by remember { mutableStateOf<List<Message>>(emptyList()) }
+
+                    // Listen for new messages while this screen is open, and stop when it closes
+                    DisposableEffect(reservation.ID) {
+                        val listener = messageDB.listenToConversation(reservation.ID) { loaded ->
+                            messages = loaded
+                        }
+                        onDispose {
+                            listener.remove()
+                        }
+                    }
+
+                    ConversationScreen(
+                        title = messageCampsiteName,
+                        currentUserID = androidId,
+                        messages = messages,
+                        onSend = { text ->
+                            messageDB.sendMessage(
+                                reservation = reservation,
+                                senderID = androidId,
+                                senderName = curUser?.name ?: "",
+                                text = text
+                            ) { success ->
+                                // The listener shows the new message, so we only handle failure here
+                                if (!success) {
+                                    Toast.makeText(
+                                        context,
+                                        "Couldn't send your message. Please try again.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        },
+                        onBack = { navController.popBackStack() }
+                    )
+                }
             }
 
             composable<Profile> {
