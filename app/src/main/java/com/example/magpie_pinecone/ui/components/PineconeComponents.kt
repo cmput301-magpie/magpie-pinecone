@@ -213,8 +213,8 @@ fun ReviewCard(
     Card(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(width = 1.dp, color = OutlineLavender),
-        colors = CardDefaults.cardColors(containerColor = LavenderSurface)
+        border = BorderStroke(width = 1.dp, color = MaterialTheme.colorScheme.outlineVariant),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer)
     ) {
         Column(
             modifier = Modifier.padding(12.dp),
