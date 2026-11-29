@@ -321,12 +321,6 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                         val currentLottery = lottery
                         if (currentLottery != null) {
                             lotteryDB.getWaitlistCount(currentLottery.id) { waitlistCount = it }
-                        } else {
-                            Toast.makeText(
-                                context,
-                                "This campsite doesn't have a lottery to enter yet.",
-                                Toast.LENGTH_LONG
-                            ).show()
                         }
                     }
 
@@ -399,6 +393,12 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                                         }
                                     }
                                 }
+                            } else {
+                                Toast.makeText(
+                                    context,
+                                    "This campsite doesn't have a lottery to enter yet.",
+                                    Toast.LENGTH_LONG
+                                ).show()
                             }
                         },
                         reviews = campsiteReviews,
