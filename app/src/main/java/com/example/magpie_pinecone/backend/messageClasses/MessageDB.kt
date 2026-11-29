@@ -83,6 +83,30 @@ class MessageDB {
                 onResult(oldestFirst(messages))
             }
     }
+
+    /**
+     * Watches every message in the database. [onResult] is called right away
+     * and again each time any message is sent. Used by the admin message log.
+     * Call remove() on the returned listener when the screen closes, to stop watching.
+     */
+    fun listenToAllMessages(
+        onResult: (List<Message>) -> Unit
+    ): ListenerRegistration {
+        return messageCollection
+            .addSnapshotListener { snapshot, error ->
+                if (error != null) {
+                    Log.e("MessageDB", "Failed to read all messages", error)
+                    return@addSnapshotListener
+                }
+
+                val messages = snapshot?.documents
+                    ?.mapNotNull { it.toObject(Message::class.java) }
+                    ?: emptyList()
+
+                onResult(messages)
+            }
+    }
+
 }
 
 /**

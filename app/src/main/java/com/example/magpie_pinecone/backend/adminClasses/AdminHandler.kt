@@ -9,6 +9,9 @@ import com.example.magpie_pinecone.backend.campsiteClasses.CampsiteDB
 import com.google.firebase.firestore.FirebaseFirestore
 import com.example.magpie_pinecone.backend.reviewClasses.Review
 import com.example.magpie_pinecone.backend.reviewClasses.ReviewDB
+import com.example.magpie_pinecone.backend.messageClasses.Message
+import com.example.magpie_pinecone.backend.messageClasses.MessageDB
+import com.google.firebase.firestore.ListenerRegistration
 
 /**
  * Provides actions for admins when interacting with the app.
@@ -22,6 +25,7 @@ class AdminHandler {
     private val reviewDB = ReviewDB()
     private val userDB = UserDB()
     private val campsiteDB = CampsiteDB()
+    private val messageDB = MessageDB()
 
     /**
      * Gets a list of all users in the database
@@ -95,6 +99,16 @@ class AdminHandler {
         onResult: (Boolean) -> Unit
     ) {
         reviewDB.removeReview(review, onResult)
+    }
+
+    /**
+     * Watches every message in the database, for the admin message log.
+     * Call remove() on the returned listener when the screen closes.
+     */
+    fun browseMessages(
+        onResult: (List<Message>) -> Unit
+    ): ListenerRegistration {
+        return messageDB.listenToAllMessages(onResult)
     }
 
     fun browseNotifications(): List<Notification> {
