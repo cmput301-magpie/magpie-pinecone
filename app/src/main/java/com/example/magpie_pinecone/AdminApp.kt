@@ -26,6 +26,10 @@ import com.example.magpie_pinecone.frontend.adminScreens.CampsiteReviewsScreen
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.example.magpie_pinecone.frontend.adminScreens.EntrantViewScreen
 import com.example.magpie_pinecone.frontend.adminScreens.OwnerViewScreen
+import androidx.compose.runtime.DisposableEffect
+import com.example.magpie_pinecone.backend.messageClasses.Message
+import com.example.magpie_pinecone.backend.messageClasses.buildMessageLog
+import com.example.magpie_pinecone.frontend.adminScreens.MessageLogScreen
 
 enum class AdminDestination(
     val route: String
@@ -221,13 +225,41 @@ fun AdminApp(androidId: String, onProfileDeleted: () -> Unit = {}) {
                         TODO("Create and link NotificationLogScreen")
                     }
                     composable(AdminDestination.MESSAGE_LOG.route) {
-                        ComingSoonScreen(
-                            title = "Message Log",
+                        var allMessages by remember { mutableStateOf<List<Message>>(emptyList()) }
+                        var campsitesByID by remember { mutableStateOf<Map<String, Campsite>>(emptyMap()) }
+                        var userNames by remember { mutableStateOf<Map<String, String>>(emptyMap()) }
+
+                        // Load every campsite and user once, so the log can show names
+                        LaunchedEffect(Unit) {
+                            adminHandler.browseCampsites { campsites ->
+                                campsitesByID = campsites.associateBy { it.ID }
+                            }
+                            adminHandler.browseProfiles { users ->
+                                userNames = users.associate { it.id to it.name }
+                            }
+                        }
+
+                        // Listen for new messages while this screen is open, and stop when it closes
+                        DisposableEffect(Unit) {
+                            val listener = adminHandler.browseMessages { messages ->
+                                allMessages = messages
+                            }
+                            onDispose {
+                                listener.remove()
+                            }
+                        }
+
+                        // Only rebuild the log when the messages, campsites or names change
+                        val logEntries = remember(allMessages, campsitesByID, userNames) {
+                            buildMessageLog(allMessages, campsitesByID, userNames)
+                        }
+
+                        MessageLogScreen(
+                            entries = logEntries,
                             onBack = {
                                 navController.popBackStack()
                             }
                         )
-                        TODO("Create and link MessageLogScreen")
                     }
                 }
             }
