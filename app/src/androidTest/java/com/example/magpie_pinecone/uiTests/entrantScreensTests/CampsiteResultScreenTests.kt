@@ -37,6 +37,7 @@ class CampsiteResultScreenTests {
                     onBack = { backPressed = true; true },
                     title = "Campsite Reserved",
                     message = "Your reservation was placed successfully!",
+                    reservation = null,
                     campsite = campsite,
                 )
             }
