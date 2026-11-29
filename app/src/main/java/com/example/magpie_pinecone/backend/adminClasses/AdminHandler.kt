@@ -7,6 +7,8 @@ import com.example.magpie_pinecone.backend.UserClasses.UserDB
 import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
 import com.example.magpie_pinecone.backend.campsiteClasses.CampsiteDB
 import com.google.firebase.firestore.FirebaseFirestore
+import com.example.magpie_pinecone.backend.reviewClasses.Review
+import com.example.magpie_pinecone.backend.reviewClasses.ReviewDB
 
 /**
  * Provides actions for admins when interacting with the app.
@@ -16,6 +18,8 @@ class AdminHandler {
     private val db = FirebaseFirestore.getInstance()
     private val campsitesCollection = db.collection("campsites")
     private val usersCollection = db.collection("users")
+
+    private val reviewDB = ReviewDB()
     private val userDB = UserDB()
     private val campsiteDB = CampsiteDB()
 
@@ -60,6 +64,37 @@ class AdminHandler {
      */
     fun removeCampsite(campsite: Campsite) {
         campsiteDB.deleteCampsite(campsite)
+    }
+
+    /**
+     * Gets the reviews of a campsite, newest first
+     */
+    fun browseReviews(
+        campsiteID: String,
+        onResult: (List<Review>) -> Unit
+    ) {
+        reviewDB.getReviewsByCampsite(campsiteID, onResult)
+    }
+
+    /**
+     * Remove the star rating of a review that violates app policy.
+     * The comment stays, but the rating no longer counts towards the campsite's average.
+     */
+    fun removeRating(
+        review: Review,
+        onResult: (Boolean) -> Unit
+    ) {
+        reviewDB.removeRating(review, onResult)
+    }
+
+    /**
+     * Remove a review that violates app policy, along with its rating
+     */
+    fun removeReview(
+        review: Review,
+        onResult: (Boolean) -> Unit
+    ) {
+        reviewDB.removeReview(review, onResult)
     }
 
     fun browseNotifications(): List<Notification> {

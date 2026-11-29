@@ -40,7 +40,8 @@ class ReviewDB {
             )
             var count = updatedRatingCount(
                 count = (campsite.getLong("ratingCount") ?: 0L).toInt(),
-                isNewReview = old == null
+                // A review whose rating an admin removed (rating 0) isn't counted, so rating it again counts as new
+                isNewReview = old == null || old.rating == 0
             )
 
             transaction.set(reviewDoc, review)
@@ -96,6 +97,96 @@ class ReviewDB {
                 onResult(null)
             }
     }
+
+    /**
+     * Removes the star rating from [review] but keeps its written comment.
+     * The rating is taken out of the campsite's average in the same transaction.
+     * A rating of 0 means "no rating" (real ratings are 1 to 5).
+     * [onResult] receives true on success, false on failure.
+     */
+    fun removeRating(review: Review, onResult: (Boolean) -> Unit) {
+        val reviewDoc = reviewCollection.document(review.ID)
+        val campsiteDoc = campsiteCollection.document(review.campsiteID)
+
+        db.runTransaction { transaction ->
+            // Firestore needs every read in a transaction to happen before any write
+            val current = transaction.get(reviewDoc).toObject(Review::class.java)
+            val campsite = transaction.get(campsiteDoc)
+
+            // Only remove it if the review still exists and still has a rating
+            if (current != null && current.rating > 0) {
+                val total = ratingTotalAfterRemoval(
+                    total = (campsite.getLong("ratingTotal") ?: 0L).toInt(),
+                    removedRating = current.rating
+                )
+                val count = ratingCountAfterRemoval(
+                    count = (campsite.getLong("ratingCount") ?: 0L).toInt()
+                )
+
+                transaction.update(reviewDoc, "rating", 0)
+                transaction.update(
+                    campsiteDoc,
+                    mapOf(
+                        "ratingTotal" to total,
+                        "ratingCount" to count,
+                        "rating" to averageRating(total, count)
+                    )
+                )
+            }
+            null
+        }
+            .addOnSuccessListener { onResult(true) }
+            .addOnFailureListener { e ->
+                Log.e("ReviewDB", "Failed to remove rating", e)
+                onResult(false)
+            }
+    }
+
+    /**
+     * Deletes [review] completely. If it still had a rating, that rating is also
+     * taken out of the campsite's average in the same transaction.
+     * [onResult] receives true on success, false on failure.
+     */
+    fun removeReview(review: Review, onResult: (Boolean) -> Unit) {
+        val reviewDoc = reviewCollection.document(review.ID)
+        val campsiteDoc = campsiteCollection.document(review.campsiteID)
+
+        db.runTransaction { transaction ->
+            // Firestore needs every read in a transaction to happen before any write
+            val current = transaction.get(reviewDoc).toObject(Review::class.java)
+            val campsite = transaction.get(campsiteDoc)
+
+            // Only do something if the review still exists
+            if (current != null) {
+                // Only change the average if the rating wasn't already removed
+                if (current.rating > 0) {
+                    val total = ratingTotalAfterRemoval(
+                        total = (campsite.getLong("ratingTotal") ?: 0L).toInt(),
+                        removedRating = current.rating
+                    )
+                    val count = ratingCountAfterRemoval(
+                        count = (campsite.getLong("ratingCount") ?: 0L).toInt()
+                    )
+
+                    transaction.update(
+                        campsiteDoc,
+                        mapOf(
+                            "ratingTotal" to total,
+                            "ratingCount" to count,
+                            "rating" to averageRating(total, count)
+                        )
+                    )
+                }
+                transaction.delete(reviewDoc)
+            }
+            null
+        }
+            .addOnSuccessListener { onResult(true) }
+            .addOnFailureListener { e ->
+                Log.e("ReviewDB", "Failed to remove review", e)
+                onResult(false)
+            }
+    }
 }
 
 /**
@@ -128,4 +219,18 @@ internal fun updatedRatingCount(count: Int, isNewReview: Boolean): Int {
  */
 internal fun averageRating(total: Int, count: Int): Double {
     return if (count == 0) 0.0 else total.toDouble() / count
+}
+
+/**
+ * The new sum of all review ratings after an admin removes a rating.
+ */
+internal fun ratingTotalAfterRemoval(total: Int, removedRating: Int): Int {
+    return total - removedRating
+}
+
+/**
+ * The new number of ratings after an admin removes one. Never goes below 0.
+ */
+internal fun ratingCountAfterRemoval(count: Int): Int {
+    return if (count > 0) count - 1 else 0
 }

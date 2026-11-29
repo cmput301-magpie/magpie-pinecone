@@ -233,7 +233,16 @@ fun ReviewCard(
                 )
             }
 
-            StarRating(rating = rating.toDouble())
+            // A rating of 0 means an admin removed it for breaking app policy
+            if (rating > 0) {
+                StarRating(rating = rating.toDouble())
+            } else {
+                Text(
+                    text = "Rating removed by admin",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             Text(
                 text = comment,
