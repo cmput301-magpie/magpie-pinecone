@@ -48,6 +48,7 @@ class OwnerHomeScreenTests {
     private var qrCodeCampsite: Campsite? = null
     private var createCampsitePressed = false
     private var reservationsPressed = false
+    private var allNotificationsPressed = false
 
     private fun showOwnerHomeScreen(campsites: List<Campsite>, lotteries: List<Lottery>) {
         composeTestRule.setContent {
@@ -64,7 +65,8 @@ class OwnerHomeScreenTests {
                     onPreviewCampsite = { previewedCampsite = it },
                     onDatesBooked = { datesBookedCampsite = it },
                     onViewReservations = { reservationsPressed = true },
-                    onQRCode = { qrCodeCampsite = it }
+                    onQRCode = { qrCodeCampsite = it },
+                    onViewAllNotifications = { allNotificationsPressed = true }
                 )
             }
         }
@@ -86,6 +88,16 @@ class OwnerHomeScreenTests {
         composeTestRule.onNodeWithText("My Lotteries").assertIsDisplayed()
         composeTestRule.onNodeWithText("My Campsites").assertIsDisplayed()
         composeTestRule.onNodeWithText("All Campsites").assertIsDisplayed()
+    }
+
+    @Test
+    fun allNotifications_onMyLotteriesCallsItsCallback() {
+        showOwnerHomeScreen(emptyList(), emptyList())
+
+        composeTestRule.onNodeWithText("All Notifications").assertDoesNotExist()
+        composeTestRule.onNodeWithText("My Lotteries").performClick()
+        composeTestRule.onNodeWithText("All Notifications").performClick()
+        assertTrue(allNotificationsPressed)
     }
 
     @Test
