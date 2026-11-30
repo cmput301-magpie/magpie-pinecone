@@ -22,7 +22,6 @@ import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -36,6 +35,7 @@ import androidx.core.net.toUri
 import coil3.compose.AsyncImage
 import com.example.magpie_pinecone.R
 import com.example.magpie_pinecone.backend.UserClasses.User
+import com.example.magpie_pinecone.backend.adminClasses.AdminImageItem
 import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
 import com.example.magpie_pinecone.backend.sharedDataClasses.ImageData
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
@@ -52,142 +52,23 @@ import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
  */
 
 /*
-Some of the following code is from Antigravity, with prompt:
-    "Generate a helper interface to hold campsite and profile images,
-    and make data classes that use that interface to hold images.
-    Also make helper functions to update the images list of campsites and users.
+The following function was modified by Antigravity, with prompt:
+    "Refactor ImageBrowseScreen to go through AdminHandler's browseImages() and removeImage() functions."
  */
-
-
-/**
- * Represents an uploaded image displayed on [ImageBrowseScreen], tagged with its source entity.
- */
-internal sealed interface AdminImageItem {
-    val key: String
-    val image: ImageData
-    val label: String
-    val sourceType: String
-
-    data class CampsiteImage(
-        val campsite: Campsite,
-        val index: Int,
-        override val image: ImageData
-    ) : AdminImageItem {
-        override val key: String = "campsite_${campsite.ID}_${index}_${image.url ?: image.localUri}"
-        override val label: String = campsite.name.ifBlank { "Unnamed campsite" }
-        override val sourceType: String = "Campsite Image"
-    }
-
-    data class ProfileImageItem(
-        val user: User,
-        val index: Int,
-        override val image: ImageData
-    ) : AdminImageItem {
-        override val key: String = "profile_${user.id}_${index}_${image.url ?: image.localUri}"
-        override val label: String = user.name.ifBlank { "Unnamed user" }
-        override val sourceType: String = "Profile Image"
-    }
-}
-
-private fun ImageData.hasDisplayableSource(): Boolean =
-    localUri != null || !url.isNullOrBlank()
-
-/**
- * Collects all uploaded campsite and profile images into a unified list for display.
- */
-internal fun collectAdminImages(
-    campsites: List<Campsite>,
-    profiles: List<User>
-): List<AdminImageItem> {
-    val campsiteItems = campsites.flatMap { campsite ->
-        campsite.images.mapIndexedNotNull { index, image ->
-            if (image.hasDisplayableSource()) {
-                AdminImageItem.CampsiteImage(
-                    campsite = campsite,
-                    index = index,
-                    image = image
-                )
-            } else {
-                null
-            }
-        }
-    }
-
-    val profileItems = profiles.mapIndexedNotNull { index, user ->
-        val image = user.imageData
-        if (image != null && image.hasDisplayableSource()) {
-            AdminImageItem.ProfileImageItem(
-                user = user,
-                index = index,
-                image = image
-            )
-        } else {
-            null
-        }
-    }
-
-    return campsiteItems + profileItems
-}
-
-/**
- * Returns a copy of this [Campsite] with [image] removed from its image list.
- */
-internal fun Campsite.withoutImage(image: ImageData): Campsite {
-    val updatedImages = images.toMutableList().apply { remove(image) }
-    return Campsite(
-        ID = ID,
-        name = name,
-        location = location,
-        maxOccupancy = maxOccupancy,
-        price = price,
-        rating = rating,
-        images = updatedImages,
-        rulesAndPolicy = rulesAndPolicy,
-        availableDates = availableDates.toMutableList(),
-        bookedDates = bookedDates.toMutableList(),
-        ownerId = ownerId,
-        description = description,
-        mapLocation = mapLocation,
-        tags = tags,
-        ratingTotal = ratingTotal,
-        ratingCount = ratingCount
-    )
-}
-
-/**
- * Returns a copy of this [User] with [User.imageData] cleared to null.
- */
-internal fun User.withoutImage(): User = User(
-    id = id,
-    name = name,
-    email = email,
-    phoneNumber = phoneNumber,
-    accountType = accountType,
-    rulesAccepted = rulesAccepted,
-    imageData = null
-)
 
 /**
  * Lets the admin browse every uploaded campsite and profile image and delete any of them.
  *
  * @param onBack Returns to the admin dashboard.
- * @param campsites All campsites in the database.
- * @param profiles All user profiles in the database.
- * @param onDeleteCampsiteImage Called when the admin deletes a campsite image.
- * @param onDeleteProfileImage Called when the admin deletes a user's profile image.
+ * @param images All uploaded campsite and profile images to display.
+ * @param onDeleteImage Called when the admin deletes an image.
  */
 @Composable
 fun ImageBrowseScreen(
     onBack: () -> Unit,
-    campsites: List<Campsite>,
-    profiles: List<User>,
-    onDeleteCampsiteImage: (Campsite, ImageData) -> Unit = { _, _ -> },
-    onDeleteProfileImage: (User) -> Unit = {}
+    images: List<AdminImageItem>,
+    onDeleteImage: (AdminImageItem) -> Unit = {}
 ) {
-    val imageItems = remember(campsites, profiles) {
-        collectAdminImages(campsites, profiles)
-    }
-
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -201,7 +82,7 @@ fun ImageBrowseScreen(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        if (imageItems.isEmpty()) {
+        if (images.isEmpty()) {
             Text(
                 text = "No uploaded images found.",
                 style = MaterialTheme.typography.bodyMedium,
@@ -213,19 +94,12 @@ fun ImageBrowseScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(
-                    items = imageItems,
+                    items = images,
                     key = { it.key }
                 ) { item ->
                     AdminImageBrowseCard(
                         image = item.image,
-                        onDelete = {
-                            when (item) {
-                                is AdminImageItem.CampsiteImage ->
-                                    onDeleteCampsiteImage(item.campsite, item.image)
-                                is AdminImageItem.ProfileImageItem ->
-                                    onDeleteProfileImage(item.user)
-                            }
-                        },
+                        onDelete = { onDeleteImage(item) },
                         height = 200.dp,
                         label = item.label,
                         sourceType = item.sourceType
@@ -341,24 +215,26 @@ fun ImageBrowseScreenPreview() {
     MagpiepineconeTheme {
         ImageBrowseScreen(
             onBack = {},
-            campsites = listOf(
-                Campsite(
-                    ID = "site1",
-                    name = "Pine Ridge Campground",
-                    images = mutableListOf(
-                        ImageData(
-                            url = null,
-                            aspectRatio = 16f / 9f,
-                            localUri = "android.resource://$packageName/${R.drawable.placeholdercampsiteimage}".toUri()
-                        )
+            images = listOf(
+                AdminImageItem.CampsiteImage(
+                    campsite = Campsite(
+                        ID = "site1",
+                        name = "Pine Ridge Campground"
+                    ),
+                    index = 0,
+                    image = ImageData(
+                        url = null,
+                        aspectRatio = 16f / 9f,
+                        localUri = "android.resource://$packageName/${R.drawable.placeholdercampsiteimage}".toUri()
                     )
-                )
-            ),
-            profiles = listOf(
-                User(
-                    id = "user1",
-                    name = "Baby Gronk",
-                    imageData = ImageData(
+                ),
+                AdminImageItem.ProfileImageItem(
+                    user = User(
+                        id = "user1",
+                        name = "Baby Gronk"
+                    ),
+                    index = 0,
+                    image = ImageData(
                         url = null,
                         aspectRatio = 1f,
                         localUri = "android.resource://$packageName/${R.drawable.squareimageplaceholder}".toUri()
