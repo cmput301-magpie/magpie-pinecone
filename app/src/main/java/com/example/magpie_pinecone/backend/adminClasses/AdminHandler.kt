@@ -7,12 +7,18 @@ import com.example.magpie_pinecone.backend.UserClasses.User
 import com.example.magpie_pinecone.backend.UserClasses.UserDB
 import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
 import com.example.magpie_pinecone.backend.campsiteClasses.CampsiteDB
+import com.example.magpie_pinecone.backend.deleteImageFromFirebase
 import com.google.firebase.firestore.FirebaseFirestore
 import com.example.magpie_pinecone.backend.reviewClasses.Review
 import com.example.magpie_pinecone.backend.reviewClasses.ReviewDB
 import com.example.magpie_pinecone.backend.messageClasses.Message
 import com.example.magpie_pinecone.backend.messageClasses.MessageDB
 import com.google.firebase.firestore.ListenerRegistration
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Provides actions for admins when interacting with the app.
@@ -29,6 +35,7 @@ class AdminHandler {
     private val messageDB = MessageDB()
 
     private val notificationDB = NotificationDB()
+    private val adminScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
     /**
      * Gets a list of all users in the database
@@ -124,11 +131,115 @@ class AdminHandler {
         return notificationDB.listenToAllNotifications(onResult)
     }
 
-    fun browseImages(): List<String> {
-        TODO("Get a list of all images in the database")
+    /*
+    The following functions browseImages and removeImage were generated with Antigravity, with prompt:
+        "Implement browseImages and removeImage in AdminHandler to load campsite and user profile
+        images and delete them from Firebase Storage and Firestore."
+     */
+
+    /**
+     * Gets a list of all uploaded campsite and profile images in the database.
+     */
+    fun browseImages(
+        onResult: (List<AdminImageItem>) -> Unit
+    ) {
+        var campsites: List<Campsite>? = null
+        var profiles: List<User>? = null
+
+        fun emitIfReady() {
+            val loadedCampsites = campsites ?: return
+            val loadedProfiles = profiles ?: return
+            onResult(collectAdminImages(loadedCampsites, loadedProfiles))
+        }
+
+        campsitesCollection.get()
+            .addOnSuccessListener { snapshot ->
+                campsites = snapshot.documents.mapNotNull { document ->
+                    document.toObject(Campsite::class.java)?.apply {
+                        if (ID.isEmpty()) ID = document.id
+                    }
+                }
+                emitIfReady()
+            }
+            .addOnFailureListener { exception ->
+                Log.e("AdminHandler", "Failed to load campsites for images", exception)
+                campsites = emptyList()
+                emitIfReady()
+            }
+
+        usersCollection.get()
+            .addOnSuccessListener { snapshot ->
+                profiles = snapshot.documents.mapNotNull { document ->
+                    document.toObject(User::class.java)?.apply {
+                        if (id.isEmpty()) id = document.id
+                    }
+                }
+                emitIfReady()
+            }
+            .addOnFailureListener { exception ->
+                Log.e("AdminHandler", "Failed to load profiles for images", exception)
+                profiles = emptyList()
+                emitIfReady()
+            }
     }
 
-    fun removeImage(imageUrl: String) {
-        TODO("Remove an image from the database")
+    /**
+     * Removes an uploaded campsite or profile image from Firebase Storage and Firestore.
+     */
+    fun removeImage(
+        imageItem: AdminImageItem,
+        onRemoved: () -> Unit = {}
+    ) {
+        adminScope.launch {
+            val imageUrl = imageItem.image.url
+            if (!imageUrl.isNullOrBlank()) {
+                deleteImageFromFirebase(imageUrl).onFailure { exception ->
+                    Log.e("AdminHandler", "Failed to delete image from storage", exception)
+                }
+            }
+
+            when (imageItem) {
+                is AdminImageItem.CampsiteImage -> {
+                    val campsiteId = imageItem.campsite.ID
+                    if (campsiteId.isEmpty()) {
+                        Log.e("AdminHandler", "Cannot remove image from campsite with empty ID")
+                        withContext(Dispatchers.Main) { onRemoved() }
+                        return@launch
+                    }
+
+                    val campsiteDoc = campsitesCollection.document(campsiteId)
+                    db.runTransaction { transaction ->
+                        val current = transaction.get(campsiteDoc).toObject(Campsite::class.java)
+                        if (current != null) {
+                            val updated = current.withoutImage(imageItem.image)
+                            transaction.update(campsiteDoc, "images", updated.images)
+                        }
+                        null
+                    }
+                        .addOnSuccessListener { onRemoved() }
+                        .addOnFailureListener { exception ->
+                            Log.e("AdminHandler", "Failed to remove campsite image from Firestore", exception)
+                            onRemoved()
+                        }
+                }
+
+                is AdminImageItem.ProfileImageItem -> {
+                    val userId = imageItem.user.id
+                    if (userId.isEmpty()) {
+                        Log.e("AdminHandler", "Cannot remove image from user with empty ID")
+                        withContext(Dispatchers.Main) { onRemoved() }
+                        return@launch
+                    }
+
+                    usersCollection.document(userId)
+                        .update("imageData", null)
+                        .addOnSuccessListener { onRemoved() }
+                        .addOnFailureListener { exception ->
+                            Log.e("AdminHandler", "Failed to remove profile image from Firestore", exception)
+                            onRemoved()
+                        }
+                }
+            }
+        }
     }
 }

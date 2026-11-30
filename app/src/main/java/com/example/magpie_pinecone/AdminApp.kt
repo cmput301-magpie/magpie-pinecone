@@ -10,21 +10,18 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.example.magpie_pinecone.frontend.adminScreens.AdminHomeScreen
 import com.example.magpie_pinecone.ui.components.ComingSoonScreen
-import android.util.Log
 import android.widget.Toast
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import com.example.magpie_pinecone.backend.UserClasses.User
-import com.example.magpie_pinecone.backend.UserClasses.UserDB
 import com.example.magpie_pinecone.backend.adminClasses.AdminHandler
+import com.example.magpie_pinecone.backend.adminClasses.AdminImageItem
 import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
 import com.example.magpie_pinecone.backend.campsiteClasses.CampsiteDB
-import com.example.magpie_pinecone.backend.deleteImageFromFirebase
 import com.example.magpie_pinecone.backend.reviewClasses.Review
 import com.example.magpie_pinecone.frontend.adminScreens.CampsiteBrowseScreen
 import com.example.magpie_pinecone.frontend.adminScreens.CampsiteReviewsScreen
@@ -40,10 +37,6 @@ import com.example.magpie_pinecone.backend.notificationClasses.Notification
 import com.example.magpie_pinecone.backend.notificationClasses.buildNotificationLog
 import com.example.magpie_pinecone.frontend.adminScreens.NotificationLogScreen
 import com.example.magpie_pinecone.frontend.adminScreens.ProfileBrowseScreen
-import com.example.magpie_pinecone.frontend.adminScreens.withoutImage
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 
 enum class AdminDestination(
     val route: String
@@ -76,8 +69,6 @@ fun AdminApp(androidId: String, onProfileDeleted: () -> Unit = {}) {
     val context = LocalContext.current
     val adminHandler = remember { AdminHandler() }
     val campsiteDB = remember { CampsiteDB() }
-    val userDB = remember { UserDB() }
-    val coroutineScope = rememberCoroutineScope()
 
     var allCampsites by remember { mutableStateOf<List<Campsite>>(emptyList()) }
     var selectedCampsite by remember { mutableStateOf<Campsite?>(null) }  // Campsite whose reviews are open
@@ -235,58 +226,26 @@ fun AdminApp(androidId: String, onProfileDeleted: () -> Unit = {}) {
                             }
                         )
                     }
+                    /*
+                    The following composable block was modified by Antigravity, with prompt:
+                        "Refactor ImageBrowseScreen to go through AdminHandler's browseImages() and removeImage() functions."
+                     */
                     composable(AdminDestination.IMAGES.route) {
+                        var adminImages by remember { mutableStateOf<List<AdminImageItem>>(emptyList()) }
+
                         LaunchedEffect(Unit) {
-                            adminHandler.browseCampsites { allCampsites = it }
-                            adminHandler.browseProfiles { profiles = it }
+                            adminHandler.browseImages { adminImages = it }
                         }
 
                         ImageBrowseScreen(
                             onBack = {
                                 navController.popBackStack()
                             },
-                            campsites = allCampsites,
-                            profiles = profiles,
-                            onDeleteCampsiteImage = { campsite, image ->
-                                val imageUrl = image.url
-                                val updatedCampsite = campsite.withoutImage(image)
-                                allCampsites = allCampsites.map {
-                                    if ((campsite.ID.isNotEmpty() && it.ID == campsite.ID) || it === campsite) {
-                                        updatedCampsite
-                                    } else {
-                                        it
-                                    }
-                                }
-                                coroutineScope.launch {
-                                    if (!imageUrl.isNullOrBlank()) {
-                                        withContext(Dispatchers.IO) {
-                                            deleteImageFromFirebase(imageUrl)
-                                        }.onFailure { exception ->
-                                            Log.e("AdminApp", "Failed to delete campsite image from storage", exception)
-                                        }
-                                    }
-                                    campsiteDB.updateCampsite(updatedCampsite)
-                                }
-                            },
-                            onDeleteProfileImage = { user ->
-                                val imageUrl = user.imageData?.url
-                                val updatedUser = user.withoutImage()
-                                profiles = profiles.map {
-                                    if ((user.id.isNotEmpty() && it.id == user.id) || it === user) {
-                                        updatedUser
-                                    } else {
-                                        it
-                                    }
-                                }
-                                coroutineScope.launch {
-                                    if (!imageUrl.isNullOrBlank()) {
-                                        withContext(Dispatchers.IO) {
-                                            deleteImageFromFirebase(imageUrl)
-                                        }.onFailure { exception ->
-                                            Log.e("AdminApp", "Failed to delete profile image from storage", exception)
-                                        }
-                                    }
-                                    userDB.updateUser(updatedUser)
+                            images = adminImages,
+                            onDeleteImage = { imageItem ->
+                                adminImages = adminImages.filterNot { it.key == imageItem.key }
+                                adminHandler.removeImage(imageItem) {
+                                    adminHandler.browseImages { adminImages = it }
                                 }
                             }
                         )
