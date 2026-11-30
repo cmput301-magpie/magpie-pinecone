@@ -77,6 +77,7 @@ import java.util.Date
  * @param hasReviewed Whether the entrant already reviewed it (the button then says "Edit your review").
  * @param onWriteReview Opens the write-review screen.
  * @param waitlistFull Whether the lottery's waitlist is full. "Enter lottery" then becomes a disabled "Waitlist full" button.
+ * @param registrationOpen Whether the lottery's registration period is open. If not, "Enter lottery" becomes a disabled "Registration closed" button.
  */
 @Composable
 fun CampsiteDetailsScreen(
@@ -89,7 +90,8 @@ fun CampsiteDetailsScreen(
     canReview: Boolean = false,
     hasReviewed: Boolean = false,
     onWriteReview: () -> Unit = {},
-    waitlistFull: Boolean = false
+    waitlistFull: Boolean = false,
+    registrationOpen: Boolean = true
 ) {
     CampsiteDetailsLayout(
         campsite = campsite,
@@ -115,11 +117,18 @@ fun CampsiteDetailsScreen(
             )
         }
 
+        // Pick the button text: a closed lottery or a full waitlist can't be entered
+        val enterText = when {
+            !registrationOpen -> "Registration closed"
+            waitlistFull -> "Waitlist full"
+            else -> "Enter lottery"
+        }
+
         PillButton(
-            text = if (waitlistFull) "Waitlist full" else "Enter lottery",
+            text = enterText,
             onClick = onSubmit,
             containerColor = PineconePurple,
-            enabled = !waitlistFull,
+            enabled = registrationOpen && !waitlistFull,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp)

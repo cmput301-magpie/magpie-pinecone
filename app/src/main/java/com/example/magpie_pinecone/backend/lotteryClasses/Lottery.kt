@@ -2,6 +2,7 @@ package com.example.magpie_pinecone.backend.lotteryClasses
 
 import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
 import com.example.magpie_pinecone.backend.entrantClasses.Entrant
+import java.util.Calendar
 
 import java.util.Date
 
@@ -22,6 +23,7 @@ import java.util.Date
  * @property winners The list of winners selected by the lottery.
  * @property waitlistCapacity The capacity of the waitlist associated with this lottery, or null if the waitlist has no capacity.
  * @property acceptedOwnerIds Other owners who accepted an invitation because their campsite is in this lottery.
+ * @property declinedEntrantIds Winners who declined their reservation, giving up their right to reserve.
  * @constructor Creates a Lottery class
  */
 
@@ -40,6 +42,7 @@ data class Lottery (
     var waitlist: MutableList<Entrant> = mutableListOf<Entrant>(),
     var winners: List<Entrant> = listOf<Entrant>(),
     var acceptedOwnerIds: MutableList<String> = mutableListOf(),
+    var declinedEntrantIds: MutableList<String> = mutableListOf(),
 ) {
 
     /**
@@ -62,4 +65,50 @@ data class Lottery (
  */
 internal fun isWaitlistFull(count: Int, capacity: Int?): Boolean {
     return capacity != null && count >= capacity
+}
+
+/**
+ * Whether entrants can join the waitlist of [lottery] at [now].
+ * Registration is open from its start date until its end date.
+ * A lottery with no registration end date is treated as closed, because its winners can never be drawn.
+ */
+internal fun isRegistrationOpen(lottery: Lottery, now: Date = Date()): Boolean {
+    val start = lottery.registrationStartDate
+    val end = lottery.registrationEndDate ?: return false
+
+    // Registration has started (or has no start date) and has not ended yet
+    val hasStarted = start == null || !now.before(start)
+    val hasEnded = !now.before(end)   // Same rule the winner draw uses
+
+    return hasStarted && !hasEnded
+}
+
+/**
+ * Whether a winner of [lottery] can reserve at [now].
+ * Booking is open from the start of the booking start day until the end of the booking end day.
+ * A missing date means that side of the period has no limit (older lotteries).
+ */
+internal fun isBookingOpen(lottery: Lottery, now: Date = Date()): Boolean {
+    val start = lottery.bookingStartDate
+    val end = lottery.bookingEndDate
+
+    val hasStarted = start == null || !now.before(start)
+
+    // The booking end day counts as a full day, so compare with the very end of that day
+    val hasEnded = end != null && now.after(endOfDay(end))
+
+    return hasStarted && !hasEnded
+}
+
+/**
+ * Returns the last millisecond of the day of [date].
+ */
+private fun endOfDay(date: Date): Date {
+    val calendar = Calendar.getInstance()
+    calendar.time = date
+    calendar.set(Calendar.HOUR_OF_DAY, 23)
+    calendar.set(Calendar.MINUTE, 59)
+    calendar.set(Calendar.SECOND, 59)
+    calendar.set(Calendar.MILLISECOND, 999)
+    return calendar.time
 }
