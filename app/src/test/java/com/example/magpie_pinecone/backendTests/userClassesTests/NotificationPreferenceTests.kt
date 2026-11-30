@@ -29,8 +29,9 @@ class NotificationPreferenceTests {
     }
 
     @Test
-    fun admin_cannotReceiveEntrantNotifications() {
-        assertFalse(allowsNotifications("Admin", false))
+    fun admin_canReceiveNotificationsWhenActingAsEntrant() {
+        // Admins can act as entrants (US 03.11.01), so they get lottery results too
+        assertTrue(allowsNotifications("Admin", false))
     }
 
     @Test

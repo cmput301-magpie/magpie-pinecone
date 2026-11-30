@@ -244,12 +244,14 @@ class UserDB {
 
 /**
  * Checks whether the stored user preferences allow notifications.
+ * Entrants can receive them, and so can admins, because admins can act as entrants (US 03.11.01).
  * Missing notifOptOut defaults to notifications being enabled.
  */
 internal fun allowsNotifications(
     accountType: Any?,
     notifOptOut: Any?
 ): Boolean {
-    return accountType == AccountType.Entrant.name &&
-            (notifOptOut == null || notifOptOut == false)
+    val canBeEntrant = accountType == AccountType.Entrant.name || accountType == AccountType.Admin.name
+
+    return canBeEntrant && (notifOptOut == null || notifOptOut == false)
 }

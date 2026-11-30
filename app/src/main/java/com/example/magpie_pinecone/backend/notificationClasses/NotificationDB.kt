@@ -97,10 +97,21 @@ class NotificationDB(
      * @return The owner's unanswered lottery invitations.
      */
     suspend fun getLotteryInvites(ownerId: String): List<Notification> {
-        return getReceivedNotifications(ownerId)
-            .filter { it.type == Notification.LOTTERY_INVITE }
-    }
+        require(ownerId.isNotBlank() && '/' !in ownerId) {
+            "A valid owner ID is required"
+        }
 
+        val snapshot = db.collection("notifications")
+            .whereEqualTo("recipientId", ownerId)
+            .get(Source.SERVER)
+            .await()
+
+        // Only invitations the owner hasn't accepted or declined yet
+        return snapshot.documents
+            .filter { it.getString("type") == Notification.LOTTERY_INVITE }
+            .filter { it.getBoolean("answered") != true }
+            .map(::toNotification)
+    }
     /**
      * Saves a lottery invitation for the owner of a campsite in another owner's lottery.
      * Saving the same invitation again replaces it instead of creating a duplicate.
@@ -133,6 +144,19 @@ class NotificationDB(
         db.collection("notifications").document(notification.id).delete()
     }
 
+    /**
+     * Marks a lottery invitation as answered once the owner accepts or declines it.
+     * The invitation is kept instead of deleted, so it stays in the admin's notification log (US 03.08.01).
+     *
+     * @param notification The invitation that was answered.
+     */
+    fun markInviteAnswered(notification: Notification) {
+        db.collection("notifications").document(notification.id)
+            .update("answered", true)
+            .addOnFailureListener { exception ->
+                Log.e("NotificationDB", "Failed to mark invitation answered", exception)
+            }
+    }
     /**
      * Saves a delivery if the sender owns the lottery and the entrant can receive it.
      * Reading membership and preference in the write transaction lets Firestore retry
