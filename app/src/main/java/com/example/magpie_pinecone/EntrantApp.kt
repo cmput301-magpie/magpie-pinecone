@@ -335,7 +335,8 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                 if (pickLottery != null) {
                     CampsitePickerDialog(
                         title = if (pickingToReserve) "Which campsite do you want to reserve?" else "Campsites in this lottery",
-                        campsites = confirmedCampsites(pickLottery),                        onCampsitePicked = { campsite ->
+                        campsites = confirmedCampsites(pickLottery),
+                        onCampsitePicked = { campsite ->
                             lotteryToPick = null
                             if (pickingToReserve) {
                                 lotteryToReserve = pickLottery
