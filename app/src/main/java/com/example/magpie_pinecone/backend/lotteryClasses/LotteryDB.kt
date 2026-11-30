@@ -82,6 +82,10 @@ class LotteryDB(
             }
     }
 
+    /* The following function was modified by Antigravity, with prompt:
+        "Fix the race condition in LotteryDB.drawWinnersIfReady using firebase transactions"
+     */
+
     /**
      * Draws the winners of a [lottery] once its registration period has ended.
      * Winners are picked only from the waitlist, and never more than numberOfWinners.
