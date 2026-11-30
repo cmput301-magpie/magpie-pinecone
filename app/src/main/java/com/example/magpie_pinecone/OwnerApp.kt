@@ -856,7 +856,7 @@ fun OwnerApp(androidId: String) {
 
             composable(OwnerDestination.SCAN_QR.route) {
                 ComingSoonScreen(title = "Scan QR")
-            }
+            }gi
         }
     }
 }
