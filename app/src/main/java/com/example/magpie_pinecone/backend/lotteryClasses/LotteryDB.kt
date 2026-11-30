@@ -17,13 +17,10 @@ import java.util.Date
 import com.example.magpie_pinecone.backend.notificationClasses.NotificationDB
 import com.example.magpie_pinecone.backend.notificationClasses.buildLotteryResultNotifications
 
-
-/*
- * LotteryDB.kt handles Firestore reads and writes for lotteries, waitlists and winners.
- */
-
 /**
- * Provides actions for interfacing with the lottery database and the lottery winners.
+ * Provides actions for managing lotteries in the Firestore lotteries collection and the lottery winners.
+ * Used in Entrant and Owner workflows.
+ *
  */
 class LotteryDB(
     private val db: FirebaseFirestore = Firebase.firestore

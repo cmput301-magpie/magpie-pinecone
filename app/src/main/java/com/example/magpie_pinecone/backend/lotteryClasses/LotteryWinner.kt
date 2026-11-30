@@ -14,7 +14,9 @@ enum class LotteryWinnerStatus{
 
 
 /**
- * Stores data associated with the winner of a lottery.
+ * Encapsulates Firestore document id, and information associated with the winner of a lottery.
+ * Allows for separate management of a lottery, and it's winner(s).
+ * Used in Entrant and Owner workflows.
  *
  * @property entrant The entrant that won the lottery.
  * @property lottery The lottery that the entrant won in.

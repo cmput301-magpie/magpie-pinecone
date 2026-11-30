@@ -5,7 +5,9 @@ import java.util.Calendar
 import com.google.firebase.firestore.GeoPoint
 
 /**
- * Stores the data associated with a campsite.
+ * Encapsulates the Firestore document id and information
+ * associated with a campsite.
+ * Used in Entrant, Owner, and Admin workflows.
  *
  * @property ID The ID of this campsite.
  * @property name The name of this campsite.

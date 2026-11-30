@@ -6,7 +6,10 @@ import com.example.magpie_pinecone.backend.reservationClasses.Reservation
 import com.example.magpie_pinecone.backend.sharedDataClasses.ImageData
 
 /**
- * Stores the data associated with an entrant user of the application.
+ * Encapsulates the Firestore document id, personal information, reservations, settings
+ * and role associated with an entrant user of the application.
+ * Used in Entrant, Admin, and Owner workflows.
+ * Inherited from User class.
  *
  * @property activeReservations This entrant’s active reservations.
  * @property pastReservations This entrant’s past reservations.

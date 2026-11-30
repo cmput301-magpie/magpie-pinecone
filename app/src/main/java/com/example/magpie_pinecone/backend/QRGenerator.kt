@@ -7,6 +7,9 @@ import com.google.zxing.qrcode.QRCodeWriter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/**
+ * Abstracts functionality for generating QR code for a campsite.
+ */
 suspend fun generateQrCodeBitmap(
     content: String,
     size: Int = 512

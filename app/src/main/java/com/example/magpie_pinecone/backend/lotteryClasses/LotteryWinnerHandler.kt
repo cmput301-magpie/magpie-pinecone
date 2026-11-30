@@ -6,6 +6,7 @@ import java.util.Date
 
 /**
  * Actions for LotteryWinners to either book the campsite or to decline.
+ * Abstracts
  */
 class LotteryWinnerHandler {
     /**

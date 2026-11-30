@@ -6,6 +6,10 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.ListenerRegistration
 import java.util.Date
 
+/**
+ * Provides actions for managing messages in Firestore messages collection.
+ * Used in Entrant and Owner workflows.
+ */
 class MessageDB {
     private val db = FirebaseFirestore.getInstance()
     private val messageCollection = db.collection("messages")

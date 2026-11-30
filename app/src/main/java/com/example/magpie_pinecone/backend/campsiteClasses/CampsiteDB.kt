@@ -12,7 +12,8 @@ import java.util.Calendar
 import java.util.Date
 import java.util.TimeZone
 /**
- * Provides actions for interfacing with the campsite database
+ * Provides actions for managing campsites in the Firestore campsites collection.
+ * Used in Entrant, Admin, and Owner workflows.
  *
  */
 // TODO: Add support for images

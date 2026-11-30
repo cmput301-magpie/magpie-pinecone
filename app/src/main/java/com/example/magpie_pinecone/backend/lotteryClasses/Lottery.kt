@@ -7,7 +7,9 @@ import java.util.Date
 
 
 /**
- * Stores the data associated with a lottery.
+ * Encapsulates the Firestore document id, and information associated with a lottery.
+ * Provides functionality to generate winners.
+ * Used in Owner workflow.
  *
  * @property id The unique id of this lottery
  * @property campsites The campsites associated with this lottery.

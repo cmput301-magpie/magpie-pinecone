@@ -4,6 +4,10 @@ import android.util.Log
 import com.google.firebase.firestore.FirebaseFirestore
 import java.util.Date
 
+/**
+ * Provides actions for managing a review in the Firestore reviews collection.
+ * Used in Admin, Owner and Entrant workflows.
+ */
 class ReviewDB {
     private val db = FirebaseFirestore.getInstance()
     private val reviewCollection = db.collection("reviews")

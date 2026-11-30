@@ -7,6 +7,10 @@ import kotlinx.coroutines.tasks.await
 import java.util.UUID
 
 /**
+ * Abstracts actions for managing images in Firestore storage.
+ */
+
+/**
  * Uploads an image to firebase and returns a url to that image
  */
 suspend fun uploadImageToFirebase(imageUri: Uri): Result<String> {
