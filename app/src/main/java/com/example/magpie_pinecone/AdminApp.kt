@@ -153,7 +153,8 @@ fun AdminApp(androidId: String, onProfileDeleted: () -> Unit = {}) {
                             },
                             onDeleteCampsite = { campsite ->
                                 adminHandler.removeCampsite(campsite)
-                                adminHandler.browseCampsites { allCampsites = it }
+                                // Take it off the list right away (reloading now could still show it)
+                                allCampsites = allCampsites - campsite
                             }
                         )
                     }
@@ -217,12 +218,14 @@ fun AdminApp(androidId: String, onProfileDeleted: () -> Unit = {}) {
 
                         ProfileBrowseScreen(
                             profiles = profiles,
+                            currentUserId = androidId,   // Hides the delete button on the admin's own profile
                             onBack = {
                                 navController.popBackStack()
                             },
                             onProfileDelete = { profile ->
                                 adminHandler.removeProfile(profile)
-                                adminHandler.browseProfiles { profiles = it }
+                                // Take it off the list right away (reloading now could still show it)
+                                profiles = profiles - profile
                             }
                         )
                     }

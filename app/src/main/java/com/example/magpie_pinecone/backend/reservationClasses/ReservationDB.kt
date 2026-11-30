@@ -289,4 +289,39 @@ class ReservationDB {
                 onResult(false)
             }
     }
+
+    /**
+     * Cancels every active reservation whose [field] equals [value],
+     * for example all reservations of one campsite ("campsiteID") or one entrant ("entrantID").
+     * Used when an admin removes a campsite or a profile (US 03.01.01, US 03.02.01).
+     * [onEachCancelled] is called with every reservation that was cancelled.
+     */
+    fun cancelActiveReservations(
+        field: String,
+        value: String,
+        onEachCancelled: (Reservation) -> Unit = {}
+    ) {
+        if (value.isBlank()) {
+            return
+        }
+
+        reservationCollection
+            .whereEqualTo(field, value)
+            .get()
+            .addOnSuccessListener { snapshot ->
+                val now = Date()
+
+                snapshot.documents
+                    .mapNotNull { it.toObject(Reservation::class.java) }
+                    .filter { !it.isCancelled && !it.endDate.before(now) }   // Only active ones
+                    .forEach { reservation ->
+                        reservation.isCancelled = true
+                        updateReservation(reservation)
+                        onEachCancelled(reservation)
+                    }
+            }
+            .addOnFailureListener { e ->
+                Log.e("ReservationDB", "Failed to cancel reservations", e)
+            }
+    }
 }

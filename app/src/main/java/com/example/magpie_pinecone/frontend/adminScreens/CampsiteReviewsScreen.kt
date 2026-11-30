@@ -81,6 +81,32 @@ fun CampsiteReviewsScreen(
             ratingCount = campsite.ratingCount
         )
 
+        // Campsite details, so the admin can see what they are moderating (US 03.04.01)
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = "Location: ${campsite.location.ifBlank { "Not given" }}",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Text(
+            text = "Price: \$${String.format("%.2f", campsite.price)} per night  ·  Max ${campsite.maxOccupancy} guests",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        if (campsite.tags.isNotEmpty()) {
+            Text(
+                text = "Tags: ${campsite.tags.joinToString(", ")}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        if (campsite.description.isNotBlank()) {
+            Text(
+                text = campsite.description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 3
+            )
+        }
+
         Spacer(modifier = Modifier.height(12.dp))
 
         if (reviews.isEmpty()) {

@@ -19,6 +19,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.example.magpie_pinecone.backend.lotteryClasses.LotteryDB
+import com.example.magpie_pinecone.backend.reservationClasses.ReservationDB
 
 /**
  * Provides actions for admins when interacting with the app.
@@ -33,6 +35,8 @@ class AdminHandler {
     private val userDB = UserDB()
     private val campsiteDB = CampsiteDB()
     private val messageDB = MessageDB()
+    private val lotteryDB = LotteryDB()
+    private val reservationDB = ReservationDB()
 
     private val notificationDB = NotificationDB()
     private val adminScope = CoroutineScope(Dispatchers.IO + SupervisorJob())
@@ -55,12 +59,34 @@ class AdminHandler {
     }
 
     /**
-     * Remove a user from the database
+     * Removes a user and cleans up everything linked to them (US 03.02.01, US 03.07.01).
+     * As an entrant: they leave every lottery waitlist, and their active reservations are
+     * cancelled with the days given back to the campsite.
+     * As an owner: their lotteries are deleted and their campsites are removed from the app.
+     * Admins can be both (US 03.11.01), so every step always runs; a step with nothing to do does nothing.
      */
     fun removeProfile(
         user: User,
         onDeleted: () -> Unit = {}
     ) {
+        // Entrant side: leave every waitlist so they can't be drawn as a winner
+        lotteryDB.removeEntrantFromAllWaitlists(user.id)
+
+        // Cancel their active reservations and free up those days
+        reservationDB.cancelActiveReservations("entrantID", user.id) { reservation ->
+            campsiteDB.releaseDates(reservation.campsiteID, reservation.startDate, reservation.endDate)
+        }
+
+        // Owner side: delete the lotteries they created
+        lotteryDB.deleteLotteriesByOwner(user.id)
+
+        // Remove every campsite they own (their own lotteries are already being deleted, so skip those)
+        campsiteDB.getCampsitesByOwner(user.id) { campsites ->
+            campsites.forEach { campsite ->
+                removeCampsite(campsite, skipLotteriesOfOwner = user.id)
+            }
+        }
+
         userDB.deleteUser(user, onDeleted)
     }
 
@@ -74,12 +100,25 @@ class AdminHandler {
     }
 
     /**
-     * Remove a campsite from the database
+     * Removes a campsite and everything that depends on it (US 03.01.01).
+     * It is taken out of every lottery (a lottery left with no campsites is deleted),
+     * and its active reservations are cancelled.
+     *
+     * @param skipLotteriesOfOwner Lotteries of this owner are left alone. Used when that owner
+     * is being removed, because their lotteries are deleted anyway.
      */
-    fun removeCampsite(campsite: Campsite) {
+    fun removeCampsite(
+        campsite: Campsite,
+        skipLotteriesOfOwner: String = ""
+    ) {
         campsiteDB.deleteCampsite(campsite)
-    }
 
+        // Entrants can no longer see, join or win it
+        lotteryDB.removeCampsiteFromAllLotteries(campsite.ID, skipLotteriesOfOwner)
+
+        // Reservations for a campsite that no longer exists are cancelled
+        reservationDB.cancelActiveReservations("campsiteID", campsite.ID)
+    }
     /**
      * Gets the reviews of a campsite, newest first
      */

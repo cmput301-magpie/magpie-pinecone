@@ -491,7 +491,72 @@ class LotteryDB(
     fun deleteLotteryWinner(lotteryWinner: LotteryWinner): Unit{
         lotteryWinnersRef.document(lotteryWinner.id).delete()
     }
+
+    /**
+     * Takes the entrant with [entrantId] off every lottery waitlist (US 03.02.01).
+     * Used when an admin removes a profile, so a removed user can't be drawn as a winner.
+     */
+    fun removeEntrantFromAllWaitlists(entrantId: String) {
+        if (entrantId.isBlank()) {
+            return
+        }
+
+        // Same search getLotteriesByEntrant uses: every waitlist entry with this entrant's ID
+        db.collectionGroup("waitlistEntrants")
+            .whereEqualTo("id", entrantId)
+            .get()
+            .addOnSuccessListener { snapshot ->
+                snapshot.documents.forEach { document ->
+                    document.reference.delete()
+                }
+            }
+            .addOnFailureListener { exception ->
+                Log.e("LotteryDB", "Failed to remove entrant from waitlists", exception)
+            }
+    }
+
+    /**
+     * Takes the campsite with [campsiteID] out of every lottery (US 03.01.01).
+     * A lottery left with no campsites is deleted, since nothing can be won any more.
+     * Lotteries created by [skipOwnerId] are left alone (they are being deleted anyway).
+     */
+    fun removeCampsiteFromAllLotteries(campsiteID: String, skipOwnerId: String = "") {
+        if (campsiteID.isBlank()) {
+            return
+        }
+
+        getAllLotteries { lotteries ->
+            lotteries
+                .filter { lottery -> skipOwnerId.isBlank() || lottery.ownerId != skipOwnerId }
+                .filter { lottery -> lottery.campsites.any { it.ID == campsiteID } }
+                .forEach { lottery ->
+                    lottery.campsites.removeAll { it.ID == campsiteID }
+
+                    if (lottery.campsites.isEmpty()) {
+                        deleteLottery(lottery)
+                    } else {
+                        updateLottery(lottery)
+                    }
+                }
+        }
+    }
+
+    /**
+     * Deletes every lottery created by the owner with [ownerId] (US 03.07.01).
+     */
+    fun deleteLotteriesByOwner(ownerId: String) {
+        if (ownerId.isBlank()) {
+            return
+        }
+
+        getLotteriesByOwner(ownerId) { lotteries ->
+            lotteries.forEach { lottery ->
+                deleteLottery(lottery)
+            }
+        }
+    }
 }
+
 
 /**
  * Picks the lottery an entrant would enter from the campsite details screen.

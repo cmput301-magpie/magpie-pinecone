@@ -41,6 +41,12 @@ import com.example.magpie_pinecone.backend.sharedDataClasses.ImageData
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
 import com.example.magpie_pinecone.ui.theme.DeclineRed
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 
 /*
  * ImageBrowseScreen.kt contains the admin screen for browsing and deleting uploaded images.
@@ -69,6 +75,8 @@ fun ImageBrowseScreen(
     images: List<AdminImageItem>,
     onDeleteImage: (AdminImageItem) -> Unit = {}
 ) {
+    // The image waiting for the admin to confirm (null = no dialog showing)
+    var imageToDelete by remember { mutableStateOf<AdminImageItem?>(null) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -99,7 +107,7 @@ fun ImageBrowseScreen(
                 ) { item ->
                     AdminImageBrowseCard(
                         image = item.image,
-                        onDelete = { onDeleteImage(item) },
+                        onDelete = { imageToDelete = item },   // Ask first (US 03.03.01)
                         height = 200.dp,
                         label = item.label,
                         sourceType = item.sourceType
@@ -108,7 +116,34 @@ fun ImageBrowseScreen(
             }
         }
     }
+
+    // Ask the admin to confirm before deleting an image
+    imageToDelete?.let { item ->
+        AlertDialog(
+            onDismissRequest = { imageToDelete = null },
+            title = { Text("Delete image?") },
+            text = {
+                Text("This ${item.sourceType.lowercase()} of \"${item.label}\" will be deleted. This cannot be undone.")
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        imageToDelete = null
+                        onDeleteImage(item)
+                    }
+                ) {
+                    Text(text = "Delete", color = DeclineRed)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { imageToDelete = null }) {
+                    Text("Cancel")
+                }
+            }
+        )
+    }
 }
+
 
 /*
 The following code was generated with Antigravity, with prompt:

@@ -640,12 +640,12 @@ fun OwnerApp(androidId: String) {
                     invites = lotteryInvites,
                     onAcceptInvite = { invite ->
                         lotteryDB.acceptLotteryInvite(invite.lotteryId, androidId)
-                        notificationDB.deleteNotification(invite)
+                        notificationDB.markInviteAnswered(invite)   // Keep it for the admin's log
                         lotteryInvites = lotteryInvites - invite
                     },
                     onDeclineInvite = { invite ->
                         lotteryDB.declineLotteryInvite(invite.lotteryId, invite.campsiteId)
-                        notificationDB.deleteNotification(invite)
+                        notificationDB.markInviteAnswered(invite)   // Keep it for the admin's log
                         lotteryInvites = lotteryInvites - invite
                     }
                 )

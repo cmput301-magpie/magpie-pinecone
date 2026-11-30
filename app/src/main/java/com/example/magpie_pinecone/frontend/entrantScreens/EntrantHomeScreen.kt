@@ -403,7 +403,12 @@ fun EntrantHomeScreenLotteryCard(
             } else if (wonLottery) {
                 WinnerActions(
                     onReserveLottery = onReserveLottery,
-                    bookingDates = formatDateRange(lottery.bookingStartDate, lottery.bookingEndDate)
+                    // Only show the booking period when the owner set one
+                    bookingDates = if (lottery.bookingStartDate != null && lottery.bookingEndDate != null) {
+                        formatDateRange(lottery.bookingStartDate, lottery.bookingEndDate)
+                    } else {
+                        ""
+                    }
                 )
             } else {
                 LotteryEntryActions(
