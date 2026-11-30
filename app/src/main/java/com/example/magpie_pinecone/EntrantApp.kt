@@ -66,6 +66,7 @@ import com.example.magpie_pinecone.backend.lotteryClasses.isBookingOpen
 import com.example.magpie_pinecone.backend.lotteryClasses.isRegistrationOpen
 import com.example.magpie_pinecone.backend.notificationClasses.formatDateRange
 import com.example.magpie_pinecone.frontend.entrantScreens.CampsitePickerDialog
+import com.example.magpie_pinecone.backend.lotteryClasses.confirmedCampsites
 
 /*
  * EntrantApp.kt contains all relevant functions for navigating between entrant screens.
@@ -286,16 +287,21 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                     },
                     curEntrant = curEntrant,
                     onLotteryDetails = { lottery ->
-                        if (lottery.campsites.size > 1) {
+                        // Only campsites whose owners agreed to the lottery (US 02.04.08)
+                        val campsites = confirmedCampsites(lottery)
+
+                        if (campsites.size > 1) {
                             // Let the entrant see every campsite in the lottery and pick one
                             pickingToReserve = false
                             lotteryToPick = lottery
-                        } else {
-                            selectedCampsite = lottery.campsites[0]
+                        } else if (campsites.size == 1) {
+                            selectedCampsite = campsites[0]
                             navController.navigate(CampsiteDetails)
                         }
                     },
                     onReserveLottery = { lottery ->
+                        val campsites = confirmedCampsites(lottery)
+
                         if (!isBookingOpen(lottery)) {
                             // Winners can only reserve during the booking period (US 02.04.04)
                             Toast.makeText(
@@ -304,13 +310,13 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                                         formatDateRange(lottery.bookingStartDate, lottery.bookingEndDate),
                                 Toast.LENGTH_LONG
                             ).show()
-                        } else if (lottery.campsites.size > 1) {
+                        } else if (campsites.size > 1) {
                             // Winner of a multiple-campsite lottery picks which campsite (US 01.04.02)
                             pickingToReserve = true
                             lotteryToPick = lottery
-                        } else {
+                        } else if (campsites.size == 1) {
                             lotteryToReserve = lottery
-                            campsiteToReserve = lottery.campsites[0]
+                            campsiteToReserve = campsites[0]
                             navController.navigate(CampsiteReserve)
                         }
                     },
@@ -329,8 +335,7 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                 if (pickLottery != null) {
                     CampsitePickerDialog(
                         title = if (pickingToReserve) "Which campsite do you want to reserve?" else "Campsites in this lottery",
-                        campsites = pickLottery.campsites,
-                        onCampsitePicked = { campsite ->
+                        campsites = confirmedCampsites(pickLottery),                        onCampsitePicked = { campsite ->
                             lotteryToPick = null
                             if (pickingToReserve) {
                                 lotteryToReserve = pickLottery
@@ -400,7 +405,11 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                         // Search every lottery, not just the campsite owner's, so a lottery
                         // shared between owners is found from any of its campsites (US 02.04.08)
                         lotteryDB.getAllLotteries {
-                            lottery = pickLotteryForCampsite(it, campsite.ID)
+                            // Only lotteries where this campsite's owner has agreed to take part (US 02.04.08)
+                            val agreed = it.filter { lottery ->
+                                confirmedCampsites(lottery).any { c -> c.ID == campsite.ID }
+                            }
+                            lottery = pickLotteryForCampsite(agreed, campsite.ID)
                         }
                     }
 

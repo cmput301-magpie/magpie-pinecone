@@ -91,6 +91,15 @@ fun EditCampsiteScreen(
     val imageDataList by imageViewModel.images.collectAsStateWithLifecycle()
     //    var mapLocation by remember { mutableStateOf("")}  // TEMPORARY, NEED TO IMPLEMENT MAP
 
+    // Check the required fields (US 02.01.01, US 02.01.02)
+    val priceNumber = price.toDoubleOrNull()
+    val occupancyNumber = maxOccupancy.toIntOrNull()
+    val priceValid = priceNumber != null && priceNumber >= 0
+    val occupancyValid = occupancyNumber != null && occupancyNumber >= 1
+
+    // The button only turns on when every required field is filled in correctly
+    val canSubmit = name.isNotBlank() && location.isNotBlank() && priceValid && occupancyValid
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -142,6 +151,9 @@ fun EditCampsiteScreen(
                     keyboardType = KeyboardType.Decimal
                 )
             )
+            if (price.isNotBlank() && !priceValid) {
+                FieldHint(text = "Enter a valid price")
+            }
             PineconeTextField(
                 value = description,
                 onValueChange = { description = it },
@@ -155,7 +167,12 @@ fun EditCampsiteScreen(
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.Number
                 )
+
             )
+            // Only complain once something has been typed
+            if (maxOccupancy.isNotBlank() && !occupancyValid) {
+                FieldHint(text = "Enter a whole number of at least 1")
+            }
             PineconeTextField(
                 value = tags,
                 onValueChange = { tags = it },
@@ -171,13 +188,23 @@ fun EditCampsiteScreen(
             MapLocationPlaceholder()
         }
 
+        // Tell the owner why the button is off
+        if (!canSubmit) {
+            Text(
+                text = "Fill in the name, location, price and max occupancy to continue.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(top = 8.dp)
+            )
+        }
+
         // Submit button pinned at the bottom of the screen
         PillButton(
             text = if (isEdit) "Save Campsite" else "Register Campsite",
             onClick = {
                 campsite.ownerId = ownerId
-                campsite.name = name
-                campsite.location = location
+                campsite.name = name.trim()
+                campsite.location = location.trim()
                 campsite.price = price.toDoubleOrNull() ?: 0.0
                 campsite.description = description
                 campsite.maxOccupancy = maxOccupancy.toIntOrNull() ?: 0
@@ -190,6 +217,7 @@ fun EditCampsiteScreen(
 
                 onSubmit(campsite)
             },
+            enabled = canSubmit,   // Off until every required field is filled in
             icon = Icons.Filled.Check,
             containerColor = PineconePurple,
             modifier = Modifier
@@ -199,7 +227,22 @@ fun EditCampsiteScreen(
         )
     }
 }
-
+/**
+ * Small red hint shown under a field that is not filled in correctly.
+ *
+ * @param text What the owner needs to fix.
+ */
+@Composable
+private fun FieldHint(
+    text: String
+) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.error,
+        modifier = Modifier.padding(start = 16.dp)
+    )
+}
 /**
  * Outlined box where the campsite's map location will go.
  *

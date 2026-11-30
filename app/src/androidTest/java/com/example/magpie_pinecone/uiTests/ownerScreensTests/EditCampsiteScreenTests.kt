@@ -18,6 +18,7 @@ import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
+import androidx.compose.ui.test.assertIsNotEnabled
 
 class EditCampsiteScreenTests {
 
@@ -109,17 +110,21 @@ class EditCampsiteScreenTests {
     }
 
     @Test
-    fun blankNumbers_becomeZero() {
+    fun missingFields_cannotSubmit() {
         showEditCampsiteScreen(Campsite(), isEdit = false)
 
-        // Only fill in the name, leave price and occupancy empty
+        // Only the name is filled in, so the button should stay off
         typeInto("Name", "Gronk Campground")
-        submitButton("Register Campsite").performClick()
+        submitButton("Register Campsite").assertIsNotEnabled()
+    }
 
-        // Empty number boxes should not crash, they just save as 0
-        assertEquals(0.0, submittedCampsite!!.price, 0.0)
-        assertEquals(0, submittedCampsite!!.maxOccupancy)
-        assertTrue(submittedCampsite!!.tags.isEmpty())
+    @Test
+    fun invalidPrice_showsHint() {
+        showEditCampsiteScreen(Campsite(), isEdit = false)
+
+        // Letters are not a price
+        typeInto("Price ($)", "abc")
+        composeTestRule.onNodeWithText("Enter a valid price").assertIsDisplayed()
     }
 
     @Test

@@ -514,6 +514,8 @@ fun OwnerApp(androidId: String) {
                             reservation
                         )
 
+                        // Give the rejected reservation's days back to the campsite's calendar
+                        campsiteDB.releaseDates(reservation.campsiteID, reservation.startDate, reservation.endDate)
                         // Move it from the Active tab to the Cancelled tab right away
                         activeReservations = activeReservations - reservation
                         cancelledReservations = cancelledReservations + reservation

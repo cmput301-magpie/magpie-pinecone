@@ -49,6 +49,8 @@ import com.example.magpie_pinecone.ui.components.NotifsInbox
 import com.example.magpie_pinecone.ui.components.CampsiteImage
 import com.example.magpie_pinecone.ui.components.PillButton
 import com.example.magpie_pinecone.ui.components.StarRating
+import com.example.magpie_pinecone.backend.lotteryClasses.confirmedCampsites
+import com.example.magpie_pinecone.backend.notificationClasses.formatDateRange
 import com.example.magpie_pinecone.ui.theme.LeaveRed
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
 import com.example.magpie_pinecone.ui.theme.OutlineLavender
@@ -105,7 +107,21 @@ fun EntrantHomeScreen(
     // gets the lotteries on refresh from the database now to show accurate lotteries joined and left
     LaunchedEffect(curEntrant?.id) {
         curEntrant.id.let { id ->
-            lotteryDB.getLotteriesByEntrant(id) { lotteries = it }
+            lotteryDB.getLotteriesByEntrant(id) { loaded ->
+                lotteries = loaded
+
+                // Draw any lottery whose registration has ended, even if its owner
+                // hasn't opened the app (US 02.05.01). The transaction makes sure
+                // it is only drawn once, no matter how many devices try.
+                loaded.forEach { lottery ->
+                    lotteryDB.drawWinnersIfReady(lottery) { winners ->
+                        if (!winners.isNullOrEmpty()) {
+                            // Reload so a new winner sees Reserve right away
+                            lotteryDB.getLotteriesByEntrant(id) { lotteries = it }
+                        }
+                    }
+                }
+            }
         }
     }
     Box(
@@ -172,9 +188,8 @@ fun EntrantHomeScreen(
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     items(lotteries) { lottery ->
-                        val campsite = lottery.campsites.firstOrNull()
-
-                        /*
+                        // Only campsites whose owners agreed to the lottery are shown (US 02.04.08)
+                        val campsite = confirmedCampsites(lottery).firstOrNull()                        /*
                          * A lottery should normally contain a campsite.
                          * Avoid indexing campsites[0] so malformed data
                          * cannot crash the entire home screen.
@@ -327,8 +342,7 @@ fun EntrantHomeScreenLotteryCard(
                         // A multiple-campsite lottery says how many more campsites it has
                         text = campsite.name.ifBlank {
                             "Unnamed campsite"
-                        } + if (lottery.campsites.size > 1) " +${lottery.campsites.size - 1} more" else "",
-                        style = MaterialTheme.typography.titleLarge,
+                        } + if (confirmedCampsites(lottery).size > 1) " +${confirmedCampsites(lottery).size - 1} more" else "",                        style = MaterialTheme.typography.titleLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -387,7 +401,8 @@ fun EntrantHomeScreenLotteryCard(
                 DeclinedMessage()
             } else if (wonLottery) {
                 WinnerActions(
-                    onReserveLottery = onReserveLottery
+                    onReserveLottery = onReserveLottery,
+                    bookingDates = formatDateRange(lottery.bookingStartDate, lottery.bookingEndDate)
                 )
             } else {
                 LotteryEntryActions(
@@ -420,7 +435,8 @@ private fun DeclinedMessage() {
  */
 @Composable
 private fun WinnerActions(
-    onReserveLottery: () -> Unit
+    onReserveLottery: () -> Unit,
+    bookingDates: String = ""
 ) {
     Row(
         modifier = Modifier
@@ -432,12 +448,24 @@ private fun WinnerActions(
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(
-            text = "You won the lottery!",
-            style = MaterialTheme.typography.bodyMedium,
-            color = ReserveGreen,
+        // The win message, with the booking period under it so the winner knows when to reserve
+        Column(
             modifier = Modifier.weight(1f)
-        )
+        ) {
+            Text(
+                text = "You won the lottery!",
+                style = MaterialTheme.typography.bodyMedium,
+                color = ReserveGreen
+            )
+
+            if (bookingDates.isNotBlank()) {
+                Text(
+                    text = "Book: $bookingDates",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
 
         PillButton(
             text = "Reserve",
@@ -446,7 +474,6 @@ private fun WinnerActions(
         )
     }
 }
-
 /**
  * Joined Details and Leave controls shown for an active lottery entry.
  */

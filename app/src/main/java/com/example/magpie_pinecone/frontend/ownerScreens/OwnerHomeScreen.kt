@@ -345,6 +345,11 @@ fun LotteryCard(
             style = MaterialTheme.typography.bodyMedium
         )
         Text(
+            // Owners and winners both need to know when reserving is allowed (US 02.04.04)
+            text = "Booking: ${formatDate(lottery.bookingStartDate)} - ${formatDate(lottery.bookingEndDate)}",
+            style = MaterialTheme.typography.bodyMedium
+        )
+        Text(
             text = "Winners: ${lottery.numberOfWinners}",
             style = MaterialTheme.typography.bodyMedium
         )

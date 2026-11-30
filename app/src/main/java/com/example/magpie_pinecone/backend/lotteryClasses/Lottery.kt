@@ -112,3 +112,16 @@ private fun endOfDay(date: Date): Date {
     calendar.set(Calendar.MILLISECOND, 999)
     return calendar.time
 }
+
+/**
+ * The campsites of [lottery] that entrants can see and enter (US 02.04.08).
+ * A campsite counts if it belongs to the lottery's creator, or if its owner accepted the invitation.
+ * Campsites whose owner hasn't accepted yet are left out.
+ */
+fun confirmedCampsites(lottery: Lottery): List<Campsite> {
+    return lottery.campsites.filter { campsite ->
+        campsite.ownerId.isBlank() ||                     // Older data with no owner saved: keep it
+                campsite.ownerId == lottery.ownerId ||    // The creator's own campsite
+                campsite.ownerId in lottery.acceptedOwnerIds   // A partner who accepted
+    }
+}
