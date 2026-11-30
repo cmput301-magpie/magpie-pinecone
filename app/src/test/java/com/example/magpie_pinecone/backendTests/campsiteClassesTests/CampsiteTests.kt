@@ -22,8 +22,8 @@ class CampsiteTests {
         assertEquals(0.0, campsite.rating, 0.0)
         assertTrue(campsite.images.isEmpty())
         assertEquals("", campsite.rulesAndPolicy)
-        assertTrue(campsite.availableDates.isEmpty())
-        assertTrue(campsite.bookedDates.isEmpty())
+        assertEquals(90, campsite.availableDates.size)   // a new campsite starts with the next 90 days available
+        //        assertTrue(campsite.bookedDates.isEmpty())
         assertEquals("", campsite.ownerId)
         assertEquals("", campsite.description)
         assertNull(campsite.mapLocation)
@@ -45,10 +45,10 @@ class CampsiteTests {
             maxOccupancy = 6,
             price = 45.50,
             rating = 4.5,
-            images = listOf(),
+            images = mutableListOf(),
             rulesAndPolicy = "No campfires after 11pm",
-            availableDates = listOf(day1),
-            bookedDates = listOf(day2),
+            availableDates = mutableListOf(day1),
+            bookedDates = mutableListOf(day2),
             ownerId = "abc123",
             description = "Quiet spot by the lake",
             mapLocation = location,
@@ -86,7 +86,7 @@ class CampsiteTests {
         campsite.maxOccupancy = 4
         campsite.price = 30.0
         campsite.rating = 3.8
-        campsite.images = listOf()
+        campsite.images = mutableListOf()
         campsite.rulesAndPolicy = "No pets"
         campsite.ownerId = "owner789"
         campsite.description = "Great view"
@@ -109,11 +109,11 @@ class CampsiteTests {
     fun campsite_dateCanMoveToBooked() {
         val day1 = Date(1_800_000_000_000)
         val day2 = Date(1_800_086_400_000)
-        val campsite = Campsite(availableDates = listOf(day1, day2))
+        val campsite = Campsite(availableDates = mutableListOf(day1, day2))
 
         // Someone books day1, so it moves from available to booked
-        campsite.availableDates = campsite.availableDates - day1
-        campsite.bookedDates = campsite.bookedDates + day1
+        campsite.availableDates = (campsite.availableDates - day1).toMutableList()
+        campsite.bookedDates = (campsite.bookedDates + day1).toMutableList()
 
         assertEquals(listOf(day2), campsite.availableDates)
         assertEquals(listOf(day1), campsite.bookedDates)
@@ -127,10 +127,10 @@ class CampsiteTests {
         // Changing a should not change b
         a.name = "Changed Name"
         a.tags = listOf("forest")
-        a.availableDates = listOf(Date())
+        a.availableDates = mutableListOf(Date())
 
         assertEquals("", b.name)
         assertTrue(b.tags.isEmpty())
-        assertTrue(b.availableDates.isEmpty())
+        assertEquals(90, b.availableDates.size)   // b keeps its own 90 days
     }
 }

@@ -12,6 +12,9 @@ import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.toObject
 import kotlinx.coroutines.tasks.await
 import java.util.Date
+import com.example.magpie_pinecone.backend.notificationClasses.NotificationDB
+import com.example.magpie_pinecone.backend.notificationClasses.buildLotteryResultNotifications
+
 
 /*
  * LotteryDB.kt handles Firestore reads and writes for lotteries, waitlists and winners.
@@ -25,6 +28,7 @@ class LotteryDB(
 ) {
     private val lotteriesRef = db.collection("lotteries")
     private val lotteryWinnersRef = db.collection("lotteryWinners")
+    private val notificationDB = NotificationDB(db)
 
     /**
      * Reads the current waitlist document IDs after checking the selected lottery's owner.
@@ -79,6 +83,9 @@ class LotteryDB(
     /**
      * Draws the winners of a [lottery] once its registration period has ended.
      * Winners are picked only from the waitlist, and never more than numberOfWinners.
+     * Draws the winners of a [lottery] once its registration period has ended.
+     * Winners are picked only from the waitlist, and never more than numberOfWinners.
+     * Every entrant on the waitlist is then notified whether they won or lost.
      */
     fun drawWinnersIfReady(lottery: Lottery) {
 
@@ -119,7 +126,14 @@ class LotteryDB(
             }
 
             // Save the winners on the lottery itself
+            // Save the winners on the lottery itself
             updateLottery(lottery)
+
+            // Tell every entrant on the waitlist whether they won or lost (US 01.03.01, US 01.03.02)
+            val notifications = buildLotteryResultNotifications(lottery, entrants, winners)
+            for (notification in notifications) {
+                notificationDB.sendLotteryResult(notification)
+            }
         }
     }
 

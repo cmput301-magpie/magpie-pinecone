@@ -8,6 +8,7 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
 import kotlinx.coroutines.tasks.await
 import java.util.UUID
+import android.util.Log
 
 /*
  * NotificationDB.kt contains all relevant functions for storing and retrieving notifications.
@@ -138,5 +139,51 @@ class NotificationDB(
         }
             .addOnSuccessListener { onResult(Result.success(it)) }
             .addOnFailureListener { onResult(Result.failure(it)) }
+    }
+
+    /**
+     * Saves one lottery result (win or loss) to an entrant's inbox, if they allow notifications.
+     * The ID is the same on a retry, so an entrant never gets the same result twice.
+     * Supports US 01.03.01 and US 01.03.02.
+     *
+     * @param notification The win or loss notification for one entrant.
+     * @param onResult Called with true if it was saved, or false if it was skipped or failed.
+     */
+    fun sendLotteryResult(
+        notification: Notification,
+        onResult: (Boolean) -> Unit = {}
+    ) {
+        val recipient = db.collection("users").document(notification.recipientId)
+        val delivery = db.collection("notifications").document(notification.id)
+        val fields = mapOf(
+            "sendId" to notification.sendId.toString(),
+            "senderId" to notification.senderId,
+            "lotteryId" to notification.lotteryId,
+            "recipientId" to notification.recipientId,
+            "title" to notification.title,
+            "message" to notification.message
+        )
+
+        db.runTransaction { transaction ->
+            // Firestore needs every read in a transaction to happen before any write
+            val existing = transaction.get(delivery)
+            val user = transaction.get(recipient)
+
+            if (existing.exists()) {
+                // Already sent to this entrant, so don't send it again
+                false
+            } else if (!allowsNotifications(user.get("accountType"), user.get("notifOptOut"))) {
+                // The entrant turned notifications off
+                false
+            } else {
+                transaction.set(delivery, fields + ("sentAt" to FieldValue.serverTimestamp()))
+                true
+            }
+        }
+            .addOnSuccessListener { saved -> onResult(saved) }
+            .addOnFailureListener { e ->
+                Log.e("NotificationDB", "Failed to send lottery result", e)
+                onResult(false)
+            }
     }
 }
