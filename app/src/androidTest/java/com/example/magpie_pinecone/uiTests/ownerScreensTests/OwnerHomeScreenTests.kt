@@ -14,6 +14,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
+// OpenAI, Codex, "Update OwnerHomeScreenTests for the current screen API", 2026-11-30
 class OwnerHomeScreenTests {
 
     @get:Rule
@@ -47,12 +48,14 @@ class OwnerHomeScreenTests {
     private var qrCodeCampsite: Campsite? = null
     private var createCampsitePressed = false
     private var reservationsPressed = false
+    private var allNotificationsPressed = false
 
     private fun showOwnerHomeScreen(campsites: List<Campsite>, lotteries: List<Lottery>) {
         composeTestRule.setContent {
             MagpiepineconeTheme {
                 OwnerHomeScreen(
                     campsites = campsites,
+                    allCampsites = campsites,
                     lotteries = lotteries,
                     onEditLottery = { editedLottery = it },
                     onCreateLottery = { createLotteryPressed = true },
@@ -62,7 +65,8 @@ class OwnerHomeScreenTests {
                     onPreviewCampsite = { previewedCampsite = it },
                     onDatesBooked = { datesBookedCampsite = it },
                     onViewReservations = { reservationsPressed = true },
-                    onQRCode = { qrCodeCampsite = it }
+                    onQRCode = { qrCodeCampsite = it },
+                    onViewAllNotifications = { allNotificationsPressed = true }
                 )
             }
         }
@@ -81,9 +85,19 @@ class OwnerHomeScreenTests {
         // The banner says "Welcome back,\nOwner!" so we look for part of the text
         composeTestRule.onNodeWithText("Owner!", substring = true).assertIsDisplayed()
 
-        // Both parts of the tab switch should be on screen
         composeTestRule.onNodeWithText("My Lotteries").assertIsDisplayed()
         composeTestRule.onNodeWithText("My Campsites").assertIsDisplayed()
+        composeTestRule.onNodeWithText("All Campsites").assertIsDisplayed()
+    }
+
+    @Test
+    fun allNotifications_onMyLotteriesCallsItsCallback() {
+        showOwnerHomeScreen(emptyList(), emptyList())
+
+        composeTestRule.onNodeWithText("All Notifications").assertDoesNotExist()
+        composeTestRule.onNodeWithText("My Lotteries").performClick()
+        composeTestRule.onNodeWithText("All Notifications").performClick()
+        assertTrue(allNotificationsPressed)
     }
 
     @Test

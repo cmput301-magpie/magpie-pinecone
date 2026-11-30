@@ -11,6 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 
+// OpenAI, Codex, "Update SettingsScreenTests for the current screen API", 2026-11-30
 class SettingsScreenTests {
 
     @get:Rule
@@ -20,6 +21,7 @@ class SettingsScreenTests {
     private var profilePressed = false
     private var reservationsPressed = false
     private var policyPressed = false
+    private var notificationsCount = 0
     private var comingSoonCount = 0
 
     private fun showSettingsScreen() {
@@ -29,6 +31,7 @@ class SettingsScreenTests {
                     onProfile = { profilePressed = true },
                     onViewReservations = { reservationsPressed = true },
                     onAppPolicy = { policyPressed = true },
+                    onNotifications = { notificationsCount++ },
                     onComingSoon = { comingSoonCount++ },
                     curUser = null
                 )
@@ -70,13 +73,16 @@ class SettingsScreenTests {
     }
 
     @Test
-    fun notificationsAndMessages_openComingSoon() {
+    fun notificationsAndMessages_callTheirOwnFunctions() {
         showSettingsScreen()
 
         composeTestRule.onNodeWithText("Notifications").performClick()
+        assertEquals(1, notificationsCount)
+        assertEquals(0, comingSoonCount)
+
         composeTestRule.onNodeWithText("Messages").performClick()
 
-        // Both rows are not built yet, so both go to Coming Soon
-        assertEquals(2, comingSoonCount)
+        assertEquals(1, notificationsCount)
+        assertEquals(1, comingSoonCount)
     }
 }

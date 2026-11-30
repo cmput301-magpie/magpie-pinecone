@@ -25,12 +25,13 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+// OpenAI, Codex, "Update EditLotteryScreenTests for the current screen API", 2026-11-30
 class EditLotteryScreenTests {
 
     @get:Rule
     val composeTestRule = createComposeRule()   // Shows a screen on the emulator so we can test it
 
-    private val campsite = Campsite(ID = "site123", name = "Gronk Campground")
+    private val campsite = Campsite(ID = "site123", name = "Gronk Campground", ownerId = "abc123")
 
     // Remember what the screen sent back
     private var submittedLottery: Lottery? = null
@@ -68,6 +69,7 @@ class EditLotteryScreenTests {
                     isEdit = isEdit,
                     lottery = lottery,
                     availableCampsites = availableCampsites,
+                    allCampsites = availableCampsites,
                     onBack = {},
                     onSubmit = { submittedLottery = it }
                 )
