@@ -22,6 +22,10 @@ import kotlinx.coroutines.withContext
 
 /**
  * Provides actions for admins when interacting with the app.
+ * Abstracts the functionalities of the admin user for admin screens to use.
+ * Delegates database calls to other database classes to prevent duplicate code
+ * and makes refactoring easier.
+ *
  * @constructor Creates an AdminHandler.
  */
 class AdminHandler {

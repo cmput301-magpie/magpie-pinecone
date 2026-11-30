@@ -15,7 +15,8 @@ import java.util.Date
 
 
 /**
- * Provides actions for entrants when interacting with the app
+ * Provides actions for entrants when interacting with the app.
+ * Abstracts functionalities of the Entrant for use in Entrant screens.
  */
 class EntrantHandler {
 

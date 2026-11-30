@@ -17,7 +17,9 @@ import kotlin.contracts.contract
 
 
 /**
- * Stores the data associated with a reservation.
+ * Encapsulates the Firestore document id, and information associated with a reservation.
+ * Provides a method to bundle reservation data into CSV format.
+ * Used in Entrant and Owner workflows.
  *
  * @property ID The id of the reservation
  * @property entrantID The id of the entrant who booked this reservation.

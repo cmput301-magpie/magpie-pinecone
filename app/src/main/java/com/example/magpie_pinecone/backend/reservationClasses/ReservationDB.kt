@@ -7,7 +7,8 @@ import java.util.Date
 
 
 /**
- * Provides actions for interfacing with the reservation database.
+ * Provides actions for managing reservations in Firestore reservations collection.
+ * Used in Entrant and Owner workflows.
  *
  * @property reservations The list of reservations.
  * @constructor Creates a local instance of the reservation database.

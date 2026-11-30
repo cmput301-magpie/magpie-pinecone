@@ -5,7 +5,9 @@ import com.example.magpie_pinecone.backend.UserClasses.User
 
 
 /**
- * Stores the data associated with an admin user of the application.
+ * Encapsulates the Firestore document id, personal information and role
+ * associated with an admin user of the application.
+ * Inherited from User class.
  *
  * @constructor Creates an Admin class
  */

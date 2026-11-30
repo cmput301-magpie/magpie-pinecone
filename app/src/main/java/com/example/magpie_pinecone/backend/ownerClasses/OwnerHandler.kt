@@ -9,6 +9,8 @@ import com.example.magpie_pinecone.backend.reservationClasses.ReservationDB
 
 /**
  * Provides actions for owners when interacting with the app.
+ * Abstracts owner functionalities for use in Owner screens.
+ *
  * @constructor Creates an OwnerHandler.
  */
 class OwnerHandler() {

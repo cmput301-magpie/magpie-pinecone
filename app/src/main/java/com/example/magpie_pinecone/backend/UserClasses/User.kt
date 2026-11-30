@@ -9,7 +9,9 @@ enum class AccountType {
 }
 
 /**
- * Stores the data associated with a user of the application. Base class for entrants, owners and admins.
+ * Encapsulates the Firestore document id, personal information and general information
+ * associated with a user of the application. Base class for entrants, owners and admins since they
+ * share many of the same properties.
  *
  * @property id The ID of this user. The ID is automatically generated using the device ID of the device the user accesses the application through.
  * @property name The name of this user.

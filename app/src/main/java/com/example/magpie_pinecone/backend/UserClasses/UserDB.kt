@@ -7,7 +7,8 @@ import com.google.firebase.firestore.SetOptions
 import com.google.firebase.firestore.Source
 
 /**
- * Provides actions for interfacing with the user database
+ * Provides actions for managing a user in Firestore users collection.
+ * Used in Admin, Owner, and Entrant workflows.
  *
  */
 

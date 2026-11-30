@@ -25,6 +25,10 @@ fun getImageAspectRatio(uri: Uri, context: Context): Float {
     return if (width > 0 && height > 0) width.toFloat() / height.toFloat() else 4f / 3f
 }
 
+/**
+ * Data class for storing an image, in sharedDataClasses because it's used in multiple workflows
+ * and not specific to any one.
+ */
 data class ImageData(
     var url: String? = null,
     val aspectRatio: Float = 1f,

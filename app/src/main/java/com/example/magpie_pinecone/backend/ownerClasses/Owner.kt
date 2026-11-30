@@ -9,7 +9,10 @@ import com.example.magpie_pinecone.backend.reservationClasses.Reservation
 import kotlin.collections.listOf
 
 /**
- * Stores the data associated with an owner user of the application.
+ * Encapsulates the Firestore document id, personal information, campsite and lottery information, and role
+ * associated with an owner user of the application.
+ * Inherits User class.
+ * Used in Owner workflows.
  *
  * @property campsites The campsites listed by this owner
  * @property lotteries The lotteries associated with this owner’s campsites
