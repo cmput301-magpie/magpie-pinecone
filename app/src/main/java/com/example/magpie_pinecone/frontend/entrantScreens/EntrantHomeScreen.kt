@@ -189,7 +189,8 @@ fun EntrantHomeScreen(
                 ) {
                     items(lotteries) { lottery ->
                         // Only campsites whose owners agreed to the lottery are shown (US 02.04.08)
-                        val campsite = confirmedCampsites(lottery).firstOrNull()                        /*
+                        val campsite = confirmedCampsites(lottery).firstOrNull()
+                        /*
                          * A lottery should normally contain a campsite.
                          * Avoid indexing campsites[0] so malformed data
                          * cannot crash the entire home screen.

@@ -23,6 +23,7 @@ class ReviewDB {
         if (review.campsiteID.isEmpty() || review.entrantID.isEmpty()) {
             Log.e("ReviewDB", "Cannot submit review without campsite and entrant IDs")
             onResult(false)
+            return
         }
 
         // Review IDs are in the format "[campsiteID]_[entrantID]" for easy reference
