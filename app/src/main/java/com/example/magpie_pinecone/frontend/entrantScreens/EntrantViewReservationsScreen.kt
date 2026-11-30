@@ -235,6 +235,8 @@ fun ActiveEntrantReservations(
                         // Mark it cancelled in the database and remove it from the list
                         toCancel.isCancelled = true
                         reservationDB.updateReservation(toCancel)
+                        // Give the reservation's days back to the campsite's calendar
+                        campsiteDB.releaseDates(toCancel.campsiteID, toCancel.startDate, toCancel.endDate)
                         reservations = reservations - toCancel
                         returnReservation(selectedReservation)
                         selectedReservation = null
