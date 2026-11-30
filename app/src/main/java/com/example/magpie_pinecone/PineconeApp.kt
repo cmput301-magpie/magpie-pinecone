@@ -44,6 +44,8 @@ enum class StartState {
 
 /**
  * Displays the correct app flow for the account stored on this device.
+ * Responsible for the onboarding of new users and showing the workflow (Admin, Owner, Entrant)
+ * matching existing users' role.
  */
 @Composable
 fun PineconeApp(androidId: String) {

@@ -122,7 +122,10 @@ data class CampsiteQRCodeRoute(
     val campsiteName: String
 )
 
-
+/**
+ * Responsible for managing the overall flow of the screens that an Owner user sees and interacts with.
+ * Stores persistent information pertaining to Owner screens.
+ */
 @Composable
 fun OwnerApp(androidId: String) {
     val navController = rememberNavController()

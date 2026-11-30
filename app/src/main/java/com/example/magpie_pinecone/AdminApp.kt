@@ -66,6 +66,10 @@ enum class AdminViewMode {
     OWNER
 }
 
+/**
+ * Responsible for managing the overall flow of the screens that an Admin user sees and interacts with.
+ * Stores persistent information pertaining to Admin screens.
+ */
 @Composable
 fun AdminApp(androidId: String, onProfileDeleted: () -> Unit = {}) {
     val navController = rememberNavController()

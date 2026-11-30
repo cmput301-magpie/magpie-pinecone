@@ -123,6 +123,10 @@ object WriteReview
 @Serializable
 object MessageOwner
 
+/**
+ * Responsible for managing the overall flow of the screens that an Entrant user sees and interacts with.
+ * Stores persistent information pertaining to Entrant screens.
+ */
 @Composable
 fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
     val navController = rememberNavController()
