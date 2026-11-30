@@ -158,6 +158,10 @@ fun AdminApp(androidId: String, onProfileDeleted: () -> Unit = {}) {
                             onCampsiteClick = { campsite ->
                                 selectedCampsite = campsite
                                 navController.navigate(AdminDestination.CAMPSITE_REVIEWS.route)
+                            },
+                            onDeleteCampsite = { campsite ->
+                                adminHandler.removeCampsite(campsite)
+                                adminHandler.browseCampsites { allCampsites = it }
                             }
                         )
                     }
