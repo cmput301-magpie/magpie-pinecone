@@ -10,6 +10,9 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Date
+import com.example.magpie_pinecone.backend.lotteryClasses.confirmedCampsites
+import com.example.magpie_pinecone.backend.lotteryClasses.isBookingOpen
+import com.example.magpie_pinecone.backend.lotteryClasses.isRegistrationOpen
 
 class LotteryTests {
 
@@ -30,7 +33,10 @@ class LotteryTests {
         assertNull(lottery.waitlistCapacity)
         assertTrue(lottery.waitlist.isEmpty())
         assertTrue(lottery.winners.isEmpty())
+        assertTrue(lottery.acceptedOwnerIds.isEmpty())
+        assertTrue(lottery.declinedEntrantIds.isEmpty())
     }
+
 
     @Test
     fun valuedConstructors() {
@@ -205,6 +211,119 @@ class LotteryTests {
     fun waitlist_overCapacity_isFull() {
         // Happens if the owner lowers the capacity below the current number of entrants when editing lottery
         assertTrue(isWaitlistFull(count = 5, capacity = 3))
+    }
+
+    // ---------- Registration period (US 02.04.03) ----------
+
+    private val now = Date(1_800_000_000_000)   // a fixed "now" so the tests always give the same result
+    private fun daysFromNow(days: Long) = Date(now.time + days * 86_400_000L)
+
+    @Test
+    fun registration_duringPeriod_isOpen() {
+        val lottery = Lottery(registrationStartDate = daysFromNow(-1), registrationEndDate = daysFromNow(1))
+
+        assertTrue(isRegistrationOpen(lottery, now))
+    }
+
+    @Test
+    fun registration_beforeStart_isClosed() {
+        val lottery = Lottery(registrationStartDate = daysFromNow(1), registrationEndDate = daysFromNow(5))
+
+        assertFalse(isRegistrationOpen(lottery, now))
+    }
+
+    @Test
+    fun registration_atEnd_isClosed() {
+        // Same rule as the winner draw: registration is over once "now" reaches the end date
+        val lottery = Lottery(registrationStartDate = daysFromNow(-5), registrationEndDate = now)
+
+        assertFalse(isRegistrationOpen(lottery, now))
+    }
+
+    @Test
+    fun registration_noEndDate_isClosed() {
+        // Winners can never be drawn without an end date, so nobody should join
+        val lottery = Lottery(registrationStartDate = daysFromNow(-1))
+
+        assertFalse(isRegistrationOpen(lottery, now))
+    }
+
+    @Test
+    fun registration_noStartDate_isOpenUntilEnd() {
+        val lottery = Lottery(registrationEndDate = daysFromNow(1))
+
+        assertTrue(isRegistrationOpen(lottery, now))
+    }
+
+    // ---------- Booking period (US 02.04.04) ----------
+
+    @Test
+    fun booking_duringPeriod_isOpen() {
+        val lottery = Lottery(bookingStartDate = daysFromNow(-1), bookingEndDate = daysFromNow(1))
+
+        assertTrue(isBookingOpen(lottery, now))
+    }
+
+    @Test
+    fun booking_beforeStart_isClosed() {
+        val lottery = Lottery(bookingStartDate = daysFromNow(1), bookingEndDate = daysFromNow(5))
+
+        assertFalse(isBookingOpen(lottery, now))
+    }
+
+    @Test
+    fun booking_onLastDay_isStillOpen() {
+        // The booking end day counts as a full day, so later that same day is still open
+        val lottery = Lottery(bookingStartDate = daysFromNow(-5), bookingEndDate = now)
+        val laterThatDay = Date(now.time + 60 * 60 * 1000L)   // 1 hour later
+
+        assertTrue(isBookingOpen(lottery, laterThatDay))
+    }
+
+    @Test
+    fun booking_dayAfterEnd_isClosed() {
+        val lottery = Lottery(bookingStartDate = daysFromNow(-5), bookingEndDate = daysFromNow(-2))
+
+        assertFalse(isBookingOpen(lottery, now))
+    }
+
+    @Test
+    fun booking_noDates_isOpen() {
+        // Older lotteries without booking dates have no limit
+        assertTrue(isBookingOpen(Lottery(), now))
+    }
+
+    // ---------- Shared lotteries (US 02.04.08) ----------
+
+    @Test
+    fun confirmedCampsites_onlyKeepsAgreedOwners() {
+        val lottery = Lottery(
+            ownerId = "abc123",
+            campsites = mutableListOf(
+                Campsite(ID = "mine", ownerId = "abc123"),       // the creator's own campsite
+                Campsite(ID = "accepted", ownerId = "def456"),   // partner who accepted
+                Campsite(ID = "pending", ownerId = "ghi789"),    // partner who hasn't answered
+                Campsite(ID = "old", ownerId = "")               // older data with no owner saved
+            ),
+            acceptedOwnerIds = mutableListOf("def456")
+        )
+
+        val ids = confirmedCampsites(lottery).map { it.ID }
+
+        assertEquals(listOf("mine", "accepted", "old"), ids)
+    }
+
+    @Test
+    fun confirmedCampsites_noPartners_keepsAll() {
+        val lottery = Lottery(
+            ownerId = "abc123",
+            campsites = mutableListOf(
+                Campsite(ID = "site1", ownerId = "abc123"),
+                Campsite(ID = "site2", ownerId = "abc123")
+            )
+        )
+
+        assertEquals(2, confirmedCampsites(lottery).size)
     }
 
 }

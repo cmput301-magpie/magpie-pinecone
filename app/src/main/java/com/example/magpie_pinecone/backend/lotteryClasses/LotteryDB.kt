@@ -16,6 +16,7 @@ import java.util.Collections
 import java.util.Date
 import com.example.magpie_pinecone.backend.notificationClasses.NotificationDB
 import com.example.magpie_pinecone.backend.notificationClasses.buildLotteryResultNotifications
+import com.google.firebase.firestore.SetOptions
 
 
 /*
@@ -194,7 +195,9 @@ class LotteryDB(
     }
 
     /**
-     * Replaces the specified old details with [lottery] in this lottery database. Only attempts replacement if the specified lottery currently exists in this lottery database.
+     * Saves the owner's edits to [lottery] (US 02.04.06).
+     * Only the fields the owner can edit are written. Winners, partner owners who accepted,
+     * and winners who declined are left alone, so an edit made on an old copy can't erase them.
      */
     fun updateLottery(lottery: Lottery): Unit{
         if (lottery.id.isEmpty()) {
@@ -203,9 +206,26 @@ class LotteryDB(
         }
 
         lotteriesRef.document(lottery.id)
-            .set(lottery)
+            .set(
+                lottery,
+                // mergeFields = only write these fields, keep every other field as it is in Firestore
+                SetOptions.mergeFields(
+                    "campsites",
+                    "numberOfWinners",
+                    "waitlistCapacity",
+                    "registrationStartDate",
+                    "registrationEndDate",
+                    "bookingStartDate",
+                    "bookingEndDate",
+                    "activeStartDate",
+                    "activeEndDate"
+                )
+            )
             .addOnSuccessListener {
                 Log.d("LotteryDB", "Lottery updated: ${lottery.id}")
+            }
+            .addOnFailureListener { exception ->
+                Log.e("LotteryDB", "Failed to update lottery", exception)
             }
     }
 

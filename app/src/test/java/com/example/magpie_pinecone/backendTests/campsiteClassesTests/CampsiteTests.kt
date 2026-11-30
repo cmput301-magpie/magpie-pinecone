@@ -7,6 +7,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.Date
+import org.junit.Assert.assertFalse
 
 class CampsiteTests {
 
@@ -132,5 +133,27 @@ class CampsiteTests {
         assertEquals("", b.name)
         assertTrue(b.tags.isEmpty())
         assertEquals(90, b.availableDates.size)   // b keeps its own 90 days
+    }
+
+    @Test
+    fun addAvailableDates_calledTwice_noDuplicates() {
+        val campsite = Campsite()   // starts with the next 90 days
+        campsite.addAvailableDates()
+
+        // The same days aren't added a second time
+        assertEquals(90, campsite.availableDates.size)
+    }
+
+    @Test
+    fun addAvailableDates_skipsBookedDays() {
+        val today = Campsite().availableDates[0]   // today at midnight, the same way the class makes it
+
+        // A campsite with today already booked (not empty, so the constructor doesn't add days)
+        val campsite = Campsite(availableDates = mutableListOf(), bookedDates = mutableListOf(today))
+        campsite.addAvailableDates()
+
+        // Today is booked, so only the other 89 days become available
+        assertEquals(89, campsite.availableDates.size)
+        assertFalse(campsite.availableDates.contains(today))
     }
 }
