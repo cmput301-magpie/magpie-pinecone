@@ -63,15 +63,20 @@ class Reservation(
                 userDB.readUser(ownerID) { o ->
                     owner = o
 
+                    val ownerName = owner?.name ?: "Unknown"
+                    val entrantName = entrant?.name ?: "Unknown"
+                    val campsiteName = campsite?.name ?: "Unknown"
+
                     val rows = listOf(
-                        listOf("Entrant", "Owner", "Campsite", "StartDate", "EndDate", "NumGuests"),
+                        listOf("Entrant", "Owner", "Campsite", "StartDate", "EndDate", "NumGuests", "Cancelled"),
                         listOfNotNull(
-                            entrant?.name,
-                            owner?.name,
-                            campsite?.name,
+                            entrantName,
+                            ownerName,
+                            campsiteName,
                             formatter.format(startDate),
                             formatter.format(endDate),
-                            numGuests.toString()
+                            numGuests.toString(),
+                            isCancelled.toString()
                         )
                     )
 
