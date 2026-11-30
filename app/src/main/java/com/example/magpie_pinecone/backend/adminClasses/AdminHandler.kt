@@ -1,6 +1,7 @@
 package com.example.magpie_pinecone.backend.adminClasses
 
-import android.app.Notification
+import com.example.magpie_pinecone.backend.notificationClasses.Notification
+import com.example.magpie_pinecone.backend.notificationClasses.NotificationDB
 import android.util.Log
 import com.example.magpie_pinecone.backend.UserClasses.User
 import com.example.magpie_pinecone.backend.UserClasses.UserDB
@@ -26,6 +27,8 @@ class AdminHandler {
     private val userDB = UserDB()
     private val campsiteDB = CampsiteDB()
     private val messageDB = MessageDB()
+
+    private val notificationDB = NotificationDB()
 
     /**
      * Gets a list of all users in the database
@@ -111,8 +114,14 @@ class AdminHandler {
         return messageDB.listenToAllMessages(onResult)
     }
 
-    fun browseNotifications(): List<Notification> {
-        TODO("Get a list of all notifications in the database")
+    /**
+     * Watches every notification in the database, for the admin notification log.
+     * Call remove() on the returned listener when the screen closes.
+     */
+    fun browseNotifications(
+        onResult: (List<Notification>) -> Unit
+    ): ListenerRegistration {
+        return notificationDB.listenToAllNotifications(onResult)
     }
 
     fun browseImages(): List<String> {
