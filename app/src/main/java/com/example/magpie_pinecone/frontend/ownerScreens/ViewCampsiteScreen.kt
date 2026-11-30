@@ -31,17 +31,20 @@ import com.example.magpie_pinecone.ui.theme.PineconePurple
  * @param campsite The campsite being previewed.
  * @param onBack Returns to the previous screen.
  * @param onEdit Opens the campsite for editing.
+ * @param canEdit Whether the owner owns this campsite. The edit button only shows when true.
  */
 @Composable
 fun ViewCampsiteScreen(
     campsite: Campsite,
     onBack: () -> Unit,
-    onEdit: () -> Unit
+    onEdit: () -> Unit,
+    canEdit: Boolean = true
 ) {
     CampsiteDetailsLayout(
         campsite = campsite,
         onBack = onBack
     ) {
+        if (canEdit) {
         PillButton(
             text = "Edit Campsite",
             onClick = onEdit,
@@ -51,6 +54,7 @@ fun ViewCampsiteScreen(
                 .fillMaxWidth()
                 .height(52.dp)
         )
+        }
     }
 }
 

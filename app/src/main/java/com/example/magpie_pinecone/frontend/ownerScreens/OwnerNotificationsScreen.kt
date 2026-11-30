@@ -41,7 +41,9 @@ import androidx.compose.ui.unit.dp
 import com.example.magpie_pinecone.backend.notificationClasses.Notification
 import com.example.magpie_pinecone.ui.components.PillButton
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
+import com.example.magpie_pinecone.ui.theme.DeclineRed
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
+import com.example.magpie_pinecone.ui.theme.ReserveGreen
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -71,6 +73,9 @@ import java.util.UUID
  * @param onRetry Retries retrieving notifications.
  * @param onSendNotification Opens the notification composition screen.
  * @param onBack Returns to the previous screen.
+ * @param invites Lottery invitations sent to this owner, shown above the sent notifications.
+ * @param onAcceptInvite Accepts the selected lottery invitation.
+ * @param onDeclineInvite Declines the selected lottery invitation.
  */
 @Composable
 fun OwnerNotificationsScreen(
@@ -82,7 +87,10 @@ fun OwnerNotificationsScreen(
     onRetry: () -> Unit,
     onSendNotification: (() -> Unit)? = null,
     onBack: () -> Unit,
-    lotteryNames: Map<String, String> = emptyMap()
+    lotteryNames: Map<String, String> = emptyMap(),
+    invites: List<Notification> = emptyList(),
+    onAcceptInvite: ((Notification) -> Unit)? = null,
+    onDeclineInvite: ((Notification) -> Unit)? = null
 ) {
     Column(
         modifier = Modifier
@@ -148,7 +156,7 @@ fun OwnerNotificationsScreen(
                     }
                 }
 
-                notifications.isEmpty() -> {
+                notifications.isEmpty() && invites.isEmpty() -> {
                     Text(
                         text = "No notifications sent yet.",
                         style = MaterialTheme.typography.bodyLarge,
@@ -166,6 +174,27 @@ fun OwnerNotificationsScreen(
                             bottom = 8.dp
                         )
                     ) {
+/* The following lottery invitation was made with Cursor with prompt:
+* "when an owner did not make a lottery
+* but their campsite is in a lottery send them a notification where
+* they can accept or decline the lottery,
+* if they accept then show it as part of their lottery,
+* if they decline remove it from the lottery.
+* Build the notification off of the original class.", 2026-11-29
+* */
+                        // Lottery invitations first, since they need an answer
+                        items(
+                            items = invites,
+                            key = { "invite_${it.id}" }
+                        ) { invite ->
+                            SentNotificationCard(
+                                notification = invite,
+                                lotteryName = null,
+                                onAccept = onAcceptInvite?.let { accept -> { accept(invite) } },
+                                onDecline = onDeclineInvite?.let { decline -> { decline(invite) } }
+                            )
+                        }
+
                         items(
                             items = notifications,
                             key = { it.sendId.toString() }
@@ -206,11 +235,15 @@ fun OwnerNotificationsScreen(
  *
  * @param notification The notification displayed in this card.
  * @param lotteryName The lottery label shown in combined history.
+ * @param onAccept Accepts a lottery invitation. The Accept button only shows when this is set.
+ * @param onDecline Declines a lottery invitation. The Decline button only shows when this is set.
  */
 @Composable
 private fun SentNotificationCard(
     notification: Notification,
-    lotteryName: String?
+    lotteryName: String?,
+    onAccept: (() -> Unit)? = null,
+    onDecline: (() -> Unit)? = null
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
 
@@ -276,6 +309,41 @@ private fun SentNotificationCard(
                     overflow = TextOverflow.Ellipsis,
                     style = MaterialTheme.typography.bodyLarge
                 )
+            }
+
+            /* The following accept and decline was made with Cursor with prompt:
+            * "when an owner did not make a lottery
+            * but their campsite is in a lottery send them a notification where
+            * they can accept or decline the lottery,
+            * if they accept then show it as part of their lottery,
+            * if they decline remove it from the lottery.
+            * Build the notification off of the original class.", 2026-11-29
+            * */
+            // Accept and Decline buttons, only for lottery invitations
+            if (onAccept != null || onDecline != null) {
+                Spacer(modifier = Modifier.height(16.dp))
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    if (onAccept != null) {
+                        PillButton(
+                            text = "Accept",
+                            onClick = onAccept,
+                            containerColor = ReserveGreen,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                    if (onDecline != null) {
+                        PillButton(
+                            text = "Decline",
+                            onClick = onDecline,
+                            containerColor = DeclineRed,
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
+                }
             }
         }
     }

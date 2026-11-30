@@ -21,6 +21,7 @@ import java.util.Date
  * @property numberOfWinners The number of winners that can be selected by this lottery.
  * @property winners The list of winners selected by the lottery.
  * @property waitlistCapacity The capacity of the waitlist associated with this lottery, or null if the waitlist has no capacity.
+ * @property acceptedOwnerIds Other owners who accepted an invitation because their campsite is in this lottery.
  * @constructor Creates a Lottery class
  */
 
@@ -38,6 +39,7 @@ data class Lottery (
     var waitlistCapacity: Int? = null,
     var waitlist: MutableList<Entrant> = mutableListOf<Entrant>(),
     var winners: List<Entrant> = listOf<Entrant>(),
+    var acceptedOwnerIds: MutableList<String> = mutableListOf(),
 ) {
 
     /**
