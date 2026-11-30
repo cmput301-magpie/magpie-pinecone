@@ -11,11 +11,18 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -29,12 +36,14 @@ import com.example.magpie_pinecone.ui.components.StarRating
  * @param campsites All campsites in the database.
  * @param onBack Returns to the admin dashboard.
  * @param onCampsiteClick Called with the campsite the admin tapped.
+ * @param onDeleteCampsite Deletes campsite the admin selected.
  */
 @Composable
 fun CampsiteBrowseScreen(
     campsites: List<Campsite>,
     onBack: () -> Unit,
-    onCampsiteClick: (Campsite) -> Unit
+    onCampsiteClick: (Campsite) -> Unit,
+    onDeleteCampsite: (Campsite) -> Unit
 ) {
     Column(
         modifier = Modifier
@@ -58,7 +67,10 @@ fun CampsiteBrowseScreen(
                 items(campsites) { campsite ->
                     CampsiteBrowseRow(
                         campsite = campsite,
-                        onClick = { onCampsiteClick(campsite) }
+                        onClick = { onCampsiteClick(campsite) },
+                        onDeleteCampsite = {
+                            onDeleteCampsite(campsite)
+                        }
                     )
                     HorizontalDivider()
                 }
@@ -68,17 +80,17 @@ fun CampsiteBrowseScreen(
 }
 
 /**
- * One campsite row: name and average rating, with a ">" arrow on the right.
+ * One campsite row: name and average rating, with a ">" arrow on the right and trash can to delete.
  */
 @Composable
 private fun CampsiteBrowseRow(
     campsite: Campsite,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    onDeleteCampsite: () -> Unit
 ) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clickable { onClick() }
             .padding(vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -93,9 +105,21 @@ private fun CampsiteBrowseRow(
                 ratingCount = campsite.ratingCount
             )
         }
-        Icon(
-            imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-            contentDescription = null
-        )
+        IconButton(
+            onClick = onDeleteCampsite
+        ) {
+            Icon(
+                imageVector = Icons.Filled.Delete,
+                contentDescription = null
+            )
+        }
+        IconButton(
+            onClick = onClick
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                contentDescription = null
+            )
+        }
     }
 }
