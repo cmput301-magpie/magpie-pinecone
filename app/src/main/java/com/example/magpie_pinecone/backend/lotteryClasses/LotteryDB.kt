@@ -12,6 +12,7 @@ import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
 import com.google.firebase.firestore.toObject
 import kotlinx.coroutines.tasks.await
+import java.util.Collections
 import java.util.Date
 import com.example.magpie_pinecone.backend.notificationClasses.NotificationDB
 import com.example.magpie_pinecone.backend.notificationClasses.buildLotteryResultNotifications
@@ -29,6 +30,7 @@ class LotteryDB(
 ) {
     private val lotteriesRef = db.collection("lotteries")
     private val lotteryWinnersRef = db.collection("lotteryWinners")
+    private val drawingLotteryIds = Collections.synchronizedSet(mutableSetOf<String>())
     private val notificationDB = NotificationDB(db)
 
     /**
@@ -81,61 +83,114 @@ class LotteryDB(
             }
     }
 
+    /* The following function was modified by Antigravity, with prompt:
+        "Fix the race condition in LotteryDB.drawWinnersIfReady using firebase transactions"
+     */
+
     /**
      * Draws the winners of a [lottery] once its registration period has ended.
      * Winners are picked only from the waitlist, and never more than numberOfWinners.
-     * Draws the winners of a [lottery] once its registration period has ended.
-     * Winners are picked only from the waitlist, and never more than numberOfWinners.
+     * Uses a Firestore transaction so concurrent devices cannot draw duplicate or conflicting winners.
      * Every entrant on the waitlist is then notified whether they won or lost.
      */
-    fun drawWinnersIfReady(lottery: Lottery) {
-
-        // A lottery needs a saved ID and a registration end date to be drawn
-        val registrationEnd = lottery.registrationEndDate
-        if (lottery.id.isEmpty() || registrationEnd == null) {
+    fun drawWinnersIfReady(
+        lottery: Lottery,
+        onComplete: (List<Entrant>?) -> Unit = {}
+    ) {
+        // Fast local guard; the authoritative check runs inside the Firestore transaction below
+        if (!isReadyToDrawWinners(lottery)) {
+            onComplete(null)
             return
         }
 
-        // Do not draw before the registration period has ended
-        if (Date().before(registrationEnd)) {
+        if (!drawingLotteryIds.add(lottery.id)) {
+            onComplete(null)
             return
         }
 
-        // Do not draw a second time
-        if (lottery.winners.isNotEmpty()) {
-            return
-        }
+        val lotteryRef = lotteriesRef.document(lottery.id)
 
-        // Load the entrants who joined the waitlist, then pick winners from them
-        viewEntrants(lottery.id) { entrants ->
-            if (entrants.isEmpty()) {
-                return@viewEntrants
-            }
+        // Read the authoritative waitlist from the server rather than local cache
+        lotteryRef.collection("waitlistEntrants")
+            .get(Source.SERVER)
+            .addOnSuccessListener { waitlistSnapshot ->
+                val entrants = waitlistSnapshot.documents.mapNotNull { document ->
+                    document.toObject(Entrant::class.java)?.apply {
+                        if (id.isEmpty()) id = document.id
+                    }
+                }
 
-            lottery.waitlist = entrants.toMutableList()
-            val winners = lottery.generateWinners()  // takes at most numberOfWinners entrants
+                if (entrants.isEmpty()) {
+                    drawingLotteryIds.remove(lottery.id)
+                    onComplete(emptyList())
+                    return@addOnSuccessListener
+                }
 
-            // Record each winner for this lottery
-            for (winner in winners) {
-                addLotteryWinner(
-                    LotteryWinner(
-                        entrant = winner,
-                        lottery = lottery,
-                        campsites = lottery.campsites
+                db.runTransaction { transaction ->
+                    val serverSnapshot = transaction.get(lotteryRef)
+                    val serverLottery = serverSnapshot.toObject(Lottery::class.java)
+                        ?.also { it.id = serverSnapshot.id }
+                        ?: return@runTransaction null
+
+                    if (!isReadyToDrawWinners(serverLottery)) {
+                        return@runTransaction null
+                    }
+
+                    val chosenWinners = selectLotteryWinners(
+                        entrants = entrants,
+                        numberOfWinners = serverLottery.numberOfWinners
                     )
-                )
-            }
+                    if (chosenWinners.isEmpty()) {
+                        return@runTransaction emptyList<Entrant>()
+                    }
 
-            // Save the winners on the lottery itself
-            // Save the winners on the lottery itself
-            updateLottery(lottery)
+                    val updatedLottery = serverLottery.copy(winners = chosenWinners)
+                    transaction.update(lotteryRef, "winners", chosenWinners)
 
-            // Tell every entrant on the waitlist whether they won or lost (US 01.03.01, US 01.03.02)
-            val notifications = buildLotteryResultNotifications(lottery, entrants, winners)
-            for (notification in notifications) {
-                notificationDB.sendLotteryResult(notification)
+                    for (winner in chosenWinners) {
+                        val winnerDocRef = if (winner.id.isNotBlank() && '/' !in winner.id) {
+                            lotteryWinnersRef.document("${lottery.id}_${winner.id}")
+                        } else {
+                            lotteryWinnersRef.document()
+                        }
+                        transaction.set(
+                            winnerDocRef,
+                            LotteryWinner(
+                                id = winnerDocRef.id,
+                                entrant = winner,
+                                lottery = updatedLottery,
+                                campsites = serverLottery.campsites
+                            )
+                        )
+                    }
+
+                    chosenWinners
+                }
+                    .addOnSuccessListener { drawnWinners ->
+                        if (drawnWinners != null) {
+                            lottery.winners = drawnWinners
+                            if (drawnWinners.isNotEmpty()) {
+                                // Tell every entrant on the waitlist whether they won or lost (US 01.03.01, US 01.03.02)
+                                val notifications = buildLotteryResultNotifications(lottery, entrants, drawnWinners)
+                                for (notification in notifications) {
+                                    notificationDB.sendLotteryResult(notification)
+                                }
+                            }
+                        }
+                        drawingLotteryIds.remove(lottery.id)
+                        onComplete(drawnWinners)
+                    }
+                    .addOnFailureListener { exception ->
+                        Log.e("LotteryDB", "Failed to draw winners for lottery ${lottery.id}", exception)
+                        drawingLotteryIds.remove(lottery.id)
+                        onComplete(null)
+                    }
             }
-        }
+            .addOnFailureListener { exception ->
+                Log.e("LotteryDB", "Failed to read waitlist for lottery ${lottery.id}", exception)
+                drawingLotteryIds.remove(lottery.id)
+                onComplete(null)
+            }
     }
 
     /**
@@ -412,4 +467,35 @@ fun pickLotteryForCampsite(
         // Registration is over once "now" reaches the end date
         start != null && end != null && !now.before(start) && now.before(end)
     } ?: matching.firstOrNull()
+}
+
+/**
+ * Returns true if [lottery] has an ID, its registration period has ended at [now],
+ * and no winners have been drawn yet.
+ */
+internal fun isReadyToDrawWinners(
+    lottery: Lottery,
+    now: Date = Date()
+): Boolean {
+    val registrationEnd = lottery.registrationEndDate ?: return false
+    if (lottery.id.isBlank() || '/' in lottery.id) {
+        return false
+    }
+    if (now.before(registrationEnd)) {
+        return false
+    }
+    return lottery.winners.isEmpty()
+}
+
+/**
+ * Randomly selects up to [numberOfWinners] unique entrants from [entrants].
+ */
+internal fun selectLotteryWinners(
+    entrants: List<Entrant>,
+    numberOfWinners: Int
+): List<Entrant> {
+    if (entrants.isEmpty() || numberOfWinners <= 0) {
+        return emptyList()
+    }
+    return entrants.shuffled().take(numberOfWinners)
 }
