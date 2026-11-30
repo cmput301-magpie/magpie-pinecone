@@ -73,8 +73,62 @@ class NotificationDB(
             recipientId = requireNotNull(document.getString("recipientId")),
             title = document.getString("title") ?: "Notification",
             message = requireNotNull(document.getString("message")),
-            sentAt = document.getDate("sentAt")
+
+            /* The following code until delete notificaion was made with Cursor with prompt:
+            * "when an owner did not make a lottery
+            * but their campsite is in a lottery send them a notification where
+            * they can accept or decline the lottery,
+            * if they accept then show it as part of their lottery,
+            * if they decline remove it from the lottery.
+            * Build the notification off of the original class.", 2026-11-29
+* */
+            sentAt = document.getDate("sentAt"),
+            type = document.getString("type") ?: Notification.BROADCAST,
+            campsiteId = document.getString("campsiteId") ?: ""
         )
+    }
+
+    /**
+     * Retrieves the lottery invitations sent to the specified owner.
+     *
+     * @param ownerId The ID of the owner whose campsite was added to another owner's lottery.
+     * @return The owner's unanswered lottery invitations.
+     */
+    suspend fun getLotteryInvites(ownerId: String): List<Notification> {
+        return getReceivedNotifications(ownerId)
+            .filter { it.type == Notification.LOTTERY_INVITE }
+    }
+
+    /**
+     * Saves a lottery invitation for the owner of a campsite in another owner's lottery.
+     * Saving the same invitation again replaces it instead of creating a duplicate.
+     *
+     * @param notification The invitation, built with [Notification.lotteryInvite].
+     */
+    fun sendLotteryInvite(notification: Notification) {
+        db.collection("notifications").document(notification.id)
+            .set(
+                mapOf(
+                    "sendId" to notification.sendId.toString(),
+                    "senderId" to notification.senderId,
+                    "lotteryId" to notification.lotteryId,
+                    "recipientId" to notification.recipientId,
+                    "title" to notification.title,
+                    "message" to notification.message,
+                    "type" to notification.type,
+                    "campsiteId" to notification.campsiteId,
+                    "sentAt" to FieldValue.serverTimestamp()
+                )
+            )
+    }
+
+    /**
+     * Deletes a notification, used once a lottery invitation has been accepted or declined.
+     *
+     * @param notification The notification to delete.
+     */
+    fun deleteNotification(notification: Notification) {
+        db.collection("notifications").document(notification.id).delete()
     }
 
     /**

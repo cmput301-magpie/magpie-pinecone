@@ -6,6 +6,7 @@ import com.example.magpie_pinecone.backend.entrantClasses.Entrant
 import com.google.firebase.Firebase
 import com.google.firebase.firestore.AggregateSource
 import com.google.firebase.firestore.FieldPath
+import com.google.firebase.firestore.FieldValue
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Source
 import com.google.firebase.firestore.firestore
@@ -182,6 +183,57 @@ class LotteryDB(
                 onResult(ownerLotteries)
             }
             .addOnFailureListener { onResult(emptyList()) }
+    }
+
+
+    /* The following functions getAcceptedLotteriesByOwner, acceptLotteryInvite, and declineLotteryInvite were made with Cursor with prompt:
+    * "when an owner did not make a lottery
+    * but their campsite is in a lottery send them a notification where
+    * they can accept or decline the lottery,
+    * if they accept then show it as part of their lottery,
+    * if they decline remove it from the lottery.
+    * Build the notification off of the original class.", 2026-11-29
+    * */
+
+
+    /**
+     * Get all lotteries created by other owners that [ownerId] accepted an invitation to.
+     */
+    fun getAcceptedLotteriesByOwner(ownerId: String, onResult: (List<Lottery>) -> Unit) {
+        lotteriesRef
+            .whereArrayContains("acceptedOwnerIds", ownerId)
+            .get()
+            .addOnSuccessListener { snapshot ->
+                val acceptedLotteries = snapshot.documents.mapNotNull { doc ->
+                    doc.toObject(Lottery::class.java)?.also { it.id = doc.id }
+                }
+                onResult(acceptedLotteries)
+            }
+            .addOnFailureListener { onResult(emptyList()) }
+    }
+
+    /**
+     * Accepts a lottery invitation, so the lottery shows in [ownerId]'s lotteries.
+     */
+    fun acceptLotteryInvite(lotteryId: String, ownerId: String) {
+        lotteriesRef.document(lotteryId)
+            .update("acceptedOwnerIds", FieldValue.arrayUnion(ownerId))
+            .addOnFailureListener { exception ->
+                Log.e("LotteryDB", "Failed to accept lottery invite", exception)
+            }
+    }
+
+    /**
+     * Declines a lottery invitation by removing the campsite with [campsiteId] from the lottery.
+     */
+    fun declineLotteryInvite(lotteryId: String, campsiteId: String) {
+        readLottery(lotteryId) { lottery ->
+            if (lottery == null) {
+                return@readLottery
+            }
+            lottery.campsites.removeAll { it.ID == campsiteId }
+            updateLottery(lottery)
+        }
     }
 
     /**

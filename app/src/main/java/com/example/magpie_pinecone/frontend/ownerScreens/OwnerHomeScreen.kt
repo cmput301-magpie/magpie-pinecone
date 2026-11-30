@@ -101,6 +101,7 @@ import java.util.Locale
  * @param onDatesBooked Opens the booked dates of the selected campsite.
  * @param onViewReservations Opens the owner's campsite reservations.
  * @param onQRCode Opens the QR code of the selected campsite.
+ * @param acceptedLotteries Other owners' lotteries that this owner accepted an invitation to.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -118,7 +119,8 @@ fun OwnerHomeScreen(
     onViewReservations: () -> Unit,
     onQRCode: (Campsite) -> Unit,
     onViewNotifications: ((Lottery) -> Unit)? = null,
-    onViewAllNotifications: (() -> Unit)? = null
+    onViewAllNotifications: (() -> Unit)? = null,
+    acceptedLotteries: List<Lottery> = emptyList()
 ) {
     // Tab Navigation (My Campsites opens first)
     var selectedTabIndex by rememberSaveable { mutableIntStateOf(1) }
@@ -133,7 +135,7 @@ fun OwnerHomeScreen(
         // Rounded two-part switch between lotteries and campsites, like Figma
         SingleChoiceSegmentedButtonRow(
             modifier = Modifier.padding(
-                horizontal = 40.dp,
+                horizontal = 16.dp,
                 vertical = 16.dp
             )
         ) {
@@ -147,7 +149,12 @@ fun OwnerHomeScreen(
                     ),
                     icon = {}   // No checkmark, like Figma
                 ) {
-                    Text(label)
+                    // One line keeps every segment the same height, so the row reads as one pill
+                    Text(
+                        text = label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
         }
@@ -173,7 +180,8 @@ fun OwnerHomeScreen(
                     onEditLottery,
                     onCreateLottery,
                     onViewWaitlist,
-                    onViewNotifications = onViewNotifications
+                    onViewNotifications = onViewNotifications,
+                    acceptedLotteries = acceptedLotteries
                 )
                 1 -> MyCampsites(
                     campsites,
@@ -226,6 +234,7 @@ private fun OwnerWelcomeBanner() {
  * @param onCreateLottery Opens the screen to start a new lottery.
  * @param onViewWaitlist Opens the waiting list of the selected lottery.
  * @param onViewNotifications Opens the notifications of the selected lottery.
+ * @param acceptedLotteries Other owners' lotteries that this owner accepted an invitation to.
  */
 @Composable
 fun MyLotteries(
@@ -233,13 +242,14 @@ fun MyLotteries(
     onEditLottery: (Lottery) -> Unit,
     onCreateLottery: () -> Unit,
     onViewWaitlist: (Lottery) -> Unit,
-    onViewNotifications: ((Lottery) -> Unit)? = null
+    onViewNotifications: ((Lottery) -> Unit)? = null,
+    acceptedLotteries: List<Lottery> = emptyList()
 
 ) {
     Box(
         modifier = Modifier.fillMaxSize()
     ) {
-        if (lotteries.isEmpty()) {
+        if (lotteries.isEmpty() && acceptedLotteries.isEmpty()) {
             EmptyListMessage(
                 text = "You have no lotteries yet."
             )
@@ -264,6 +274,24 @@ fun MyLotteries(
                                 add("Notifications" to { onViewNotifications(lottery) })
                             }
                         }
+                    )
+                }
+
+                /* The following item was made with Cursor with prompt:
+                * "when an owner did not make a lottery
+                * but their campsite is in a lottery send them a notification where
+                * they can accept or decline the lottery,
+                * if they accept then show it as part of their lottery,
+                * if they decline remove it from the lottery.
+                * Build the notification off of the original class.", 2026-11-29
+                * */
+                // Lotteries made by other owners, only viewable since this owner did not create them
+                items(acceptedLotteries) { lottery ->
+                    LotteryCard(
+                        lottery = lottery,
+                        menuItems = listOf(
+                            "View waitlist" to { onViewWaitlist(lottery) }
+                        )
                     )
                 }
             }

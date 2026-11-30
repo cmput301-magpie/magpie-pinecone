@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.navigation.toRoute
+import com.example.magpie_pinecone.backend.notificationClasses.Notification
 import com.example.magpie_pinecone.backend.notificationClasses.NotificationController
 import com.example.magpie_pinecone.backend.notificationClasses.NotificationDB
 import com.example.magpie_pinecone.backend.notificationClasses.NotificationSendState
@@ -56,6 +57,7 @@ import com.example.magpie_pinecone.frontend.ownerScreens.CampsiteQRCodeScreen
 import com.example.magpie_pinecone.frontend.ownerScreens.OwnerNotificationsScreen
 import com.example.magpie_pinecone.frontend.ownerScreens.SendNotificationScreen
 import com.example.magpie_pinecone.ui.components.ComingSoonScreen
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import java.text.SimpleDateFormat
@@ -163,6 +165,9 @@ fun OwnerApp(androidId: String) {
     var lotteryToEdit by remember { mutableStateOf<Lottery?>(null) }
     var lotteryToView by remember { mutableStateOf<Lottery?>(null) }
     var lotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
+    // Other owners' lotteries this owner accepted, and the invitations still waiting for an answer
+    var acceptedLotteries by remember { mutableStateOf<List<Lottery>>(emptyList()) }
+    var lotteryInvites by remember { mutableStateOf<List<Notification>>(emptyList()) }
 
     // Notification variables
     val notificationDB = remember { NotificationDB() }
@@ -266,6 +271,7 @@ fun OwnerApp(androidId: String) {
                         campsites = it
                     }
                     campsiteDB.getAllCampsites { allCampsites = it }
+                    lotteryDB.getAcceptedLotteriesByOwner(androidId) { acceptedLotteries = it }
                 }
 
                 OwnerHomeScreen(
@@ -320,7 +326,8 @@ fun OwnerApp(androidId: String) {
                         navController.navigate(route = OwnerNotifications) {
                             launchSingleTop = true
                         }
-                    }
+                    },
+                    acceptedLotteries = acceptedLotteries
                 )
             }
 
@@ -410,6 +417,32 @@ fun OwnerApp(androidId: String) {
                             )
                         }
 
+                        /* The following invite was made with Cursor with prompt:
+                        * "when an owner did not make a lottery
+                        * but their campsite is in a lottery send them a notification where
+                        * they can accept or decline the lottery,
+                        * if they accept then show it as part of their lottery,
+                        * if they decline remove it from the lottery.
+                        * Build the notification off of the original class.", 2026-11-29
+                        * */
+
+                        // Invite the owners of other owners' campsites in this lottery, skipping owners who already accepted
+                        if (submitted.id.isNotBlank()) {
+                            submitted.campsites
+                                .filter { it.ownerId.isNotBlank() && it.ownerId != androidId && it.ownerId !in submitted.acceptedOwnerIds }
+                                .forEach { campsite ->
+                                    notificationDB.sendLotteryInvite(
+                                        Notification.lotteryInvite(
+                                            senderId = androidId,
+                                            lotteryId = submitted.id,
+                                            recipientId = campsite.ownerId,
+                                            campsiteId = campsite.ID,
+                                            campsiteName = campsite.name
+                                        )
+                                    )
+                                }
+                        }
+
                         navController.popBackStack(
                             OwnerDestination.HOME.route,
                             inclusive = false
@@ -434,7 +467,8 @@ fun OwnerApp(androidId: String) {
                         onEdit = {
                             campsiteToEdit = campsite
                             navController.navigate(route = EditCampsite)
-                        }
+                        },
+                        canEdit = campsite.ownerId == androidId
                     )
                 }
             }
@@ -570,6 +604,26 @@ fun OwnerApp(androidId: String) {
                 LaunchedEffect(androidId, historyRefresh) {
                     notificationController.loadHistory(androidId)
                 }
+
+                /* The following invitation launch effect was made with Cursor with prompt:
+                * "when an owner did not make a lottery
+                * but their campsite is in a lottery send them a notification where
+                * they can accept or decline the lottery,
+                * if they accept then show it as part of their lottery,
+                * if they decline remove it from the lottery.
+                * Build the notification off of the original class.", 2026-11-29
+                * */
+
+                // Lottery invitations sent to this owner
+                LaunchedEffect(androidId, historyRefresh) {
+                    lotteryInvites = try {
+                        notificationDB.getLotteryInvites(androidId)
+                    } catch (cancelled: CancellationException) {
+                        throw cancelled
+                    } catch (error: Exception) {
+                        emptyList()
+                    }
+                }
                 val combinedHistory = historyState.lotteryId == null
                 val lotteryNames = remember(lotteries) {
                     lotteries.associate { it.id to notificationLotteryName(it) }
@@ -580,7 +634,18 @@ fun OwnerApp(androidId: String) {
                     isLoading = !combinedHistory || historyState.isLoading,
                     errorMessage = if (combinedHistory) historyState.errorMessage else null,
                     onRetry = { historyRefresh++ },
-                    onBack = { navController.popBackStack() }
+                    onBack = { navController.popBackStack() },
+                    invites = lotteryInvites,
+                    onAcceptInvite = { invite ->
+                        lotteryDB.acceptLotteryInvite(invite.lotteryId, androidId)
+                        notificationDB.deleteNotification(invite)
+                        lotteryInvites = lotteryInvites - invite
+                    },
+                    onDeclineInvite = { invite ->
+                        lotteryDB.declineLotteryInvite(invite.lotteryId, invite.campsiteId)
+                        notificationDB.deleteNotification(invite)
+                        lotteryInvites = lotteryInvites - invite
+                    }
                 )
             }
 
