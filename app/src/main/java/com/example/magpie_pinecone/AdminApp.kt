@@ -39,6 +39,7 @@ import com.example.magpie_pinecone.frontend.adminScreens.MessageLogScreen
 import com.example.magpie_pinecone.backend.notificationClasses.Notification
 import com.example.magpie_pinecone.backend.notificationClasses.buildNotificationLog
 import com.example.magpie_pinecone.frontend.adminScreens.NotificationLogScreen
+import com.example.magpie_pinecone.frontend.adminScreens.ProfileBrowseScreen
 import com.example.magpie_pinecone.frontend.adminScreens.withoutImage
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -218,13 +219,21 @@ fun AdminApp(androidId: String, onProfileDeleted: () -> Unit = {}) {
                     }
 
                     composable(AdminDestination.PROFILES.route) {
-                        ComingSoonScreen(
-                            title = "Browse Pinecone Profiles",
+                        // Load every profile each time this screen is shown
+                        LaunchedEffect(Unit) {
+                            adminHandler.browseProfiles { profiles = it }
+                        }
+
+                        ProfileBrowseScreen(
+                            profiles = profiles,
                             onBack = {
                                 navController.popBackStack()
+                            },
+                            onProfileDelete = { profile ->
+                                adminHandler.removeProfile(profile)
+                                adminHandler.browseProfiles { profiles = it }
                             }
                         )
-                        TODO("Create and link ProfileBrowseScreen")
                     }
                     composable(AdminDestination.IMAGES.route) {
                         LaunchedEffect(Unit) {
