@@ -115,6 +115,42 @@ class CampsiteDB {
     }
 
     /**
+     * Moves the days from [startDate] to [endDate] (both included) from the campsite's
+     * booked dates back to its available dates.
+     * Used when a reservation is cancelled, so other winners can reserve those days again (US 01.07.01).
+     */
+    fun releaseDates(
+        campsiteID: String,
+        startDate: Date,
+        endDate: Date
+    ) {
+        readCampsite(campsiteID) { campsite ->
+            if (campsite == null) {
+                return@readCampsite
+            }
+
+            // Compare calendar days only (same as bookDates), so the time of day doesn't matter
+            val startMillis = localDateToUtcMillis(startDate)
+            val endMillis = localDateToUtcMillis(endDate)
+
+            // The booked days that belong to this reservation
+            val released = campsite.bookedDates.filter {
+                localDateToUtcMillis(it) in startMillis..endMillis
+            }
+
+            campsitesCollection.document(campsiteID)
+                .update(
+                    // Sorted, so the calendar list stays in date order
+                    "availableDates", (campsite.availableDates + released).sorted(),
+                    "bookedDates", campsite.bookedDates - released.toSet()
+                )
+                .addOnFailureListener { exception ->
+                    Log.e("CampsiteDB", "Failed to release campsite dates", exception)
+                }
+        }
+    }
+
+    /**
      * Fetch a [campsite] from the database
      */
     fun readCampsite(

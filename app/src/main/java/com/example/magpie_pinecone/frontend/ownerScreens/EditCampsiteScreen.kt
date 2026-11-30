@@ -87,6 +87,7 @@ fun EditCampsiteScreen(
     var description by remember { mutableStateOf(campsite.description) }
     var maxOccupancy by remember { mutableStateOf(if (campsite.maxOccupancy == 0) "" else campsite.maxOccupancy.toString()) }
     var tags by remember { mutableStateOf(campsite.tags.joinToString(", ")) }
+    var rules by remember { mutableStateOf(campsite.rulesAndPolicy) }   // Rules and cancellation policy
     val imageDataList by imageViewModel.images.collectAsStateWithLifecycle()
     //    var mapLocation by remember { mutableStateOf("")}  // TEMPORARY, NEED TO IMPLEMENT MAP
 
@@ -160,6 +161,12 @@ fun EditCampsiteScreen(
                 onValueChange = { tags = it },
                 label = "Tags"
             )
+            PineconeTextField(
+                value = rules,
+                onValueChange = { rules = it },
+                label = "Rules & cancellation policy",
+                singleLine = false   // Rules can be a few lines long
+            )
 
             MapLocationPlaceholder()
         }
@@ -176,6 +183,8 @@ fun EditCampsiteScreen(
                 campsite.maxOccupancy = maxOccupancy.toIntOrNull() ?: 0
                 // Tags are typed as "River, Lake" and saved as a list
                 campsite.tags = tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }
+                // Entrants read these on the reserve screen before confirming (US 02.11.01)
+                campsite.rulesAndPolicy = rules
 
                 campsite.images = imageDataList.toMutableList()
 

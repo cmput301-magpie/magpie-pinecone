@@ -33,6 +33,11 @@ import com.example.magpie_pinecone.ui.components.PineconeTopBar
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
 import com.jsoizo.kotlincsv.writer.CsvWriter
 import com.jsoizo.kotlincsv.writer.writeToFile
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 
 /*
  * CampsiteResultScreen.kt contains all relevant functions for displaying the result of reserving/cancelling a campsite reservation.
@@ -148,9 +153,13 @@ fun CampsiteResultScreen(
 
         val context = LocalContext.current
 
-        var rows = listOf(listOf(""))
+        // The CSV rows, remembered so they are only loaded once (empty = still loading)
+        var rows by remember(reservation) { mutableStateOf<List<List<String>>>(emptyList()) }
 
-        reservation?.returnCSVDetails(onCSVDetails = { rows = it })
+        // Load the reservation's details once, instead of on every redraw
+        LaunchedEffect(reservation) {
+            reservation?.returnCSVDetails(onCSVDetails = { rows = it })
+        }
 
         val writer = CsvWriter()
 
@@ -167,12 +176,21 @@ fun CampsiteResultScreen(
             }
         )
 
-        // CSV download is its own user story, so the button does nothing yet
+        // Name the file so a cancellation is easy to tell apart from a booking (US 01.07.02)
+        val fileName = if (reservation?.isCancelled == true) {
+            "cancellation_details.csv"
+        } else {
+            "reservation_details.csv"
+        }
+
+        // Download the details as a CSV file (US 01.05.02, US 01.07.02).
+        // The button stays off until the details have loaded, so the file is never empty.
         PillButton(
             text = "Download CSV",
             onClick = {
-                saveFileLauncher.launch("reservation_details.csv")
+                saveFileLauncher.launch(fileName)
             },
+            enabled = rows.isNotEmpty(),
             icon = Icons.Filled.Download,
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)

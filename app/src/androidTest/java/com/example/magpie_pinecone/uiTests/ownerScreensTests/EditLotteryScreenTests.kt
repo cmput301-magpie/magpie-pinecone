@@ -135,10 +135,10 @@ class EditLotteryScreenTests {
         composeTestRule.onNodeWithText("Num. winners").assertTextContains("3")
         composeTestRule.onNodeWithText("Max. waitlist cap.").assertTextContains("50")
 
-        // The registration period shows both of its dates
-        composeTestRule.onNodeWithText("Registration period")
+        // The active period shows both of its dates
+        composeTestRule.onNodeWithText("Active period")
             .performScrollTo()
-            .assertTextContains("01/01/2027 - 01/31/2027")
+            .assertTextContains("06/01/2027 - 08/31/2027")
     }
 
     @Test
@@ -168,7 +168,8 @@ class EditLotteryScreenTests {
     fun tappingPeriod_opensCalendar() {
         showEditLotteryScreen(Lottery(), isEdit = false)
 
-        composeTestRule.onNodeWithText("Booking period").performScrollTo().performClick()
+        // The owner picks the active period; registration and booking are worked out from it
+        composeTestRule.onNodeWithText("Active period").performScrollTo().performClick()
 
         // The calendar pop-up has OK and Cancel buttons
         composeTestRule.onNodeWithText("Cancel").assertIsDisplayed()

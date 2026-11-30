@@ -62,6 +62,10 @@ import androidx.compose.runtime.DisposableEffect
 import com.example.magpie_pinecone.backend.messageClasses.Message
 import com.example.magpie_pinecone.backend.messageClasses.MessageDB
 import com.example.magpie_pinecone.frontend.userScreens.ConversationScreen
+import com.example.magpie_pinecone.backend.lotteryClasses.isBookingOpen
+import com.example.magpie_pinecone.backend.lotteryClasses.isRegistrationOpen
+import com.example.magpie_pinecone.backend.notificationClasses.formatDateRange
+import com.example.magpie_pinecone.frontend.entrantScreens.CampsitePickerDialog
 
 /*
  * EntrantApp.kt contains all relevant functions for navigating between entrant screens.
@@ -138,6 +142,13 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
     var resultMessage by remember { mutableStateOf("") }
     var resultCampsite by remember { mutableStateOf<Campsite?>(null) }  // Campsite shown on the result screen
     var resultReservation by remember { mutableStateOf<Reservation?>(null) } // Reservation to be downloaded on result screen
+
+    // The lottery the entrant is reserving from (used to check the booking period and to decline)
+    var lotteryToReserve by remember { mutableStateOf<Lottery?>(null) }
+
+    // Multiple-campsite lottery waiting for the entrant to pick a campsite (null = no dialog)
+    var lotteryToPick by remember { mutableStateOf<Lottery?>(null) }
+    var pickingToReserve by remember { mutableStateOf(false) }   // true = Reserve, false = Details
 
     var campsiteToReserve by remember {
         mutableStateOf<Campsite?>(null)
@@ -275,12 +286,33 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                     },
                     curEntrant = curEntrant,
                     onLotteryDetails = { lottery ->
-                        selectedCampsite = lottery.campsites[0]
-                        navController.navigate(CampsiteDetails)
+                        if (lottery.campsites.size > 1) {
+                            // Let the entrant see every campsite in the lottery and pick one
+                            pickingToReserve = false
+                            lotteryToPick = lottery
+                        } else {
+                            selectedCampsite = lottery.campsites[0]
+                            navController.navigate(CampsiteDetails)
+                        }
                     },
                     onReserveLottery = { lottery ->
-                        campsiteToReserve = lottery.campsites[0]
-                        navController.navigate(CampsiteReserve)
+                        if (!isBookingOpen(lottery)) {
+                            // Winners can only reserve during the booking period (US 02.04.04)
+                            Toast.makeText(
+                                context,
+                                "You can only reserve during the booking period: " +
+                                        formatDateRange(lottery.bookingStartDate, lottery.bookingEndDate),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        } else if (lottery.campsites.size > 1) {
+                            // Winner of a multiple-campsite lottery picks which campsite (US 01.04.02)
+                            pickingToReserve = true
+                            lotteryToPick = lottery
+                        } else {
+                            lotteryToReserve = lottery
+                            campsiteToReserve = lottery.campsites[0]
+                            navController.navigate(CampsiteReserve)
+                        }
                     },
                     onLeaveLottery = { lottery ->
                         if (curEntrant != null) {
@@ -292,6 +324,26 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                         }
                     }
                 )
+                // Campsite picker for multiple-campsite lotteries
+                val pickLottery = lotteryToPick
+                if (pickLottery != null) {
+                    CampsitePickerDialog(
+                        title = if (pickingToReserve) "Which campsite do you want to reserve?" else "Campsites in this lottery",
+                        campsites = pickLottery.campsites,
+                        onCampsitePicked = { campsite ->
+                            lotteryToPick = null
+                            if (pickingToReserve) {
+                                lotteryToReserve = pickLottery
+                                campsiteToReserve = campsite
+                                navController.navigate(CampsiteReserve)
+                            } else {
+                                selectedCampsite = campsite
+                                navController.navigate(CampsiteDetails)
+                            }
+                        },
+                        onDismiss = { lotteryToPick = null }
+                    )
+                }
             }
 
             composable<EntrantNotifications> {
@@ -345,9 +397,9 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                     }
 
                     LaunchedEffect(campsite) {
-                        lotteryDB.getLotteriesByOwner(
-                            ownerId = campsite.ownerId
-                        ) {
+                        // Search every lottery, not just the campsite owner's, so a lottery
+                        // shared between owners is found from any of its campsites (US 02.04.08)
+                        lotteryDB.getAllLotteries {
                             lottery = pickLotteryForCampsite(it, campsite.ID)
                         }
                     }
@@ -378,11 +430,13 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                             }
                         }
                     }
-
                     // Only call it full when the count is known, so the button isn't disabled by mistake
                     val count = waitlistCount
                     val waitlistFull = count != null &&
                             lottery?.let { isWaitlistFull(count, it.waitlistCapacity) } == true
+
+                    // No lottery yet keeps the normal button, which then shows the "no lottery" message
+                    val registrationOpen = lottery?.let { isRegistrationOpen(it) } ?: true
 
                     CampsiteDetailsScreen(
                         campsite = campsite,
@@ -418,7 +472,7 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                                                 // Fail to join, stay on the screen and notify entrant.
                                                 Toast.makeText(
                                                     context,
-                                                    "Couldn't join this lottery. Its waitlist may be full.",
+                                                    "Couldn't join this lottery. Registration may be closed or the waitlist full.",
                                                     Toast.LENGTH_LONG
                                                 ).show()
                                                 // The waitlist might have added more entrants after
@@ -444,7 +498,8 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                         onWriteReview = {
                             navController.navigate(WriteReview)
                         },
-                        waitlistFull = waitlistFull
+                        waitlistFull = waitlistFull,
+                        registrationOpen = registrationOpen
                     )
                 }
             }
@@ -453,6 +508,29 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                 CampsiteReserveScreen(
                     onBack = {
                         navController.popBackStack()
+                    },
+                    onDecline = {
+                        val lotteryToDecline = lotteryToReserve
+
+                        if (lotteryToDecline == null) {
+                            navController.popBackStack()
+                        } else {
+                            lotteryDB.declineWin(lotteryToDecline.id, androidId) { success ->
+                                if (success) {
+                                    // Back to home, where the card now says the entrant declined
+                                    navController.popBackStack(
+                                        EntrantDestination.HOME.route,
+                                        inclusive = false
+                                    )
+                                } else {
+                                    Toast.makeText(
+                                        context,
+                                        "Couldn't decline. Please try again.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            }
+                        }
                     },
                     onUserAcceptedRules = {
                         userDB.setRulesAccepted(
@@ -464,7 +542,15 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                     onReserved = { startDate, endDate ->
                         val campsiteForReservation = campsiteToReserve
 
-                        if (campsiteForReservation != null) {
+                        val lotteryForReservation = lotteryToReserve
+
+                        if (lotteryForReservation != null && !isBookingOpen(lotteryForReservation)) {
+                            Toast.makeText(
+                                context,
+                                "The booking period for this lottery has ended.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                        } else if (campsiteForReservation != null) {
                             entrantHandler.reserveCampsite(
                                 reservationDB = reservationDB,
                                 campsite = campsiteForReservation,

@@ -389,6 +389,14 @@ class LotteryDB(
                     return@addOnSuccessListener
                 }
 
+                // Only let entrants join while registration is open (US 01.01.06, US 02.04.03).
+                // The dates are read from Firestore, so an old lottery on screen can't get around this.
+                val serverLottery = lotterySnapshot.toObject(Lottery::class.java)
+                if (serverLottery == null || !isRegistrationOpen(serverLottery)) {
+                    onResult(false)
+                    return@addOnSuccessListener
+                }
+
                 val capacity = lotterySnapshot.getLong("waitlistCapacity")?.toInt()
 
                 // Capacity is null -> no limit -> add entrant
@@ -413,6 +421,27 @@ class LotteryDB(
 
     fun removeEntrant(lottery: Lottery, entrant: Entrant){
         lotteriesRef.document(lottery.id).collection("waitlistEntrants").document(entrant.id).delete()
+    }
+
+    /**
+     * Records that the entrant with [entrantId] declined their win in the lottery with [lotteryId].
+     * They give up their right to reserve, so the home screen stops offering Reserve (US 01.04.03).
+     * [onResult] passes true if it was saved, or false if it failed.
+     */
+    fun declineWin(lotteryId: String, entrantId: String, onResult: (Boolean) -> Unit = {}) {
+        if (lotteryId.isBlank() || entrantId.isBlank()) {
+            onResult(false)
+            return
+        }
+
+        // arrayUnion adds the ID only once, even if Decline is pressed twice
+        lotteriesRef.document(lotteryId)
+            .update("declinedEntrantIds", FieldValue.arrayUnion(entrantId))
+            .addOnSuccessListener { onResult(true) }
+            .addOnFailureListener { exception ->
+                Log.e("LotteryDB", "Failed to decline lottery win", exception)
+                onResult(false)
+            }
     }
 
     fun viewEntrants(lotteryId: String, onResult: (List<Entrant>) -> Unit): Unit{

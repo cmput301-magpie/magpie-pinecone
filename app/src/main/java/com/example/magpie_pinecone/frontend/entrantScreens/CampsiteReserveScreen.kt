@@ -50,6 +50,8 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.TextButton
 
 /*
  * CampsiteReserveScreen.kt contains all relevant functions for displaying a reserve campsite screen.
@@ -72,6 +74,7 @@ import java.util.TimeZone
  * @param onUserAcceptedRules Records that the entrant accepted the campsite rules.
  * @param campsiteId ID of the campsite being reserved.
  * @param onReserved Called with the start and end dates after the entrant reserves the campsite.
+ * @param onDecline Called after the entrant confirms they want to decline, giving up their win.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,9 +82,11 @@ fun CampsiteReserveScreen(
     onBack: () -> Boolean,
     onUserAcceptedRules: () -> Unit,
     campsiteId: String = "",
-    onReserved: (startDate: Date, endDate: Date) -> Unit = { _, _ -> }
+    onReserved: (startDate: Date, endDate: Date) -> Unit = { _, _ -> },
+    onDecline: () -> Unit = { onBack() }
 ) {
     var checked by remember { mutableStateOf(false) }   // Whether the rules box is ticked
+    var showDeclineDialog by remember { mutableStateOf(false) }   // Whether the "decline?" dialog is open
     val campsiteDB = remember { CampsiteDB() }
     val reservationDB = remember { ReservationDB() }
     var campsiteName by remember { mutableStateOf("Campsite") }
@@ -220,12 +225,40 @@ fun CampsiteReserveScreen(
 
             PillButton(
                 text = "Decline",
-                onClick = { onBack() },
+                onClick = {
+                    showDeclineDialog = true
+                },   // Ask first, since declining can't be undone
                 containerColor = DeclineRed,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
             )
+
+            // Ask the entrant to confirm before giving up their win
+            if (showDeclineDialog) {
+                AlertDialog(
+                    onDismissRequest = { showDeclineDialog = false },
+                    title = { Text("Decline reservation?") },
+                    text = {
+                        Text("You will give up your chance to reserve this campsite. This cannot be undone.")
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                showDeclineDialog = false
+                                onDecline()
+                            }
+                        ) {
+                            Text("Yes, decline")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showDeclineDialog = false }) {
+                            Text("Keep it")
+                        }
+                    }
+                )
+            }
         }
     }
 }

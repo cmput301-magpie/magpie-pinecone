@@ -65,6 +65,7 @@ import com.example.magpie_pinecone.ui.theme.ReserveGreen
  * WinnerActions displays within a lottery card a "Reserve" button for when the entrant wins a lottery.
  * LotteryEntryActions displays within a lottery card "Details" and "Leave" buttons for when the entrant has entered an active lottery.
  * ShowEntrantHomeScreenPreview displays a preview of EntrantHomeScreen for reference.
+ * DeclinedMessage displays within a lottery card a note that the entrant declined their win.
  */
 
 /**
@@ -184,6 +185,7 @@ fun EntrantHomeScreen(
                                     wonLottery = lottery.winners.any {
                                         it.id == curEntrant.id
                                     },
+                                    declinedLottery = curEntrant.id in lottery.declinedEntrantIds,
                                     lottery = lottery,
                                     campsite = campsite,
                                     onReserveLottery = {
@@ -269,6 +271,7 @@ private fun HomeWelcomeBanner(
  * the campsite details or leave the lottery.
  *
  * @param wonLottery Whether the current entrant won this lottery.
+ * @param declinedLottery Whether the entrant won this lottery but declined the reservation.
  * @param lottery Lottery represented by the card.
  * @param campsite Campsite displayed by this lottery entry.
  * @param onReserveLottery Called when the winner selects Reserve.
@@ -278,6 +281,7 @@ private fun HomeWelcomeBanner(
 @Composable
 fun EntrantHomeScreenLotteryCard(
     wonLottery: Boolean,
+    declinedLottery: Boolean = false,
     lottery: Lottery,
     campsite: Campsite,
     onReserveLottery: () -> Unit,
@@ -320,9 +324,10 @@ fun EntrantHomeScreenLotteryCard(
                     verticalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
+                        // A multiple-campsite lottery says how many more campsites it has
                         text = campsite.name.ifBlank {
                             "Unnamed campsite"
-                        },
+                        } + if (lottery.campsites.size > 1) " +${lottery.campsites.size - 1} more" else "",
                         style = MaterialTheme.typography.titleLarge,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -377,7 +382,10 @@ fun EntrantHomeScreenLotteryCard(
                 )
             }
 
-            if (wonLottery) {
+            if (declinedLottery) {
+                // The entrant gave up this win, so Reserve is no longer offered
+                DeclinedMessage()
+            } else if (wonLottery) {
                 WinnerActions(
                     onReserveLottery = onReserveLottery
                 )
@@ -391,6 +399,22 @@ fun EntrantHomeScreenLotteryCard(
     }
 }
 
+/**
+ * Bottom section displayed when the entrant won a lottery but declined the reservation.
+ */
+@Composable
+private fun DeclinedMessage() {
+    Text(
+        text = "You declined this reservation.",
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(
+            start = 18.dp,
+            end = 12.dp,
+            bottom = 12.dp
+        )
+    )
+}
 /**
  * Bottom section displayed when the entrant has won a lottery.
  */
