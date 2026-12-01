@@ -198,5 +198,13 @@ class EntrantHandler {
     fun searchCampsites(campsiteDB: CampsiteDB, name: String, location: String, date: Date, guests: Int, onResult: (List<Campsite>) -> Unit): Unit{
         campsiteDB.searchCampsites(name, location, date, guests, onResult)
     }
-    
+
+
+    fun uploadProfileImage(): Unit{
+        // TODO: Make upload image work with userdb or imagedb most likely 
+    }
+
+    fun scanQrCode(): Unit{
+        // TODO: Make scanning qr code work with qrcode db and classes most likely 
+    }
 }
