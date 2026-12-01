@@ -18,7 +18,6 @@ import androidx.navigation.NavController
 
 /**
  * Display's Screen for New Users
- * TO-DO
  *
  */
 
