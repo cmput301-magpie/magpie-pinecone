@@ -31,14 +31,4 @@ class LotteryWinnerHandler {
         lotteryWinner.selectedCampsite = campsite
     }
 
-
-    /**
-     * Allows LotteryWinner to choose which dates to reserve a [campsite].
-     * @return Reservation
-     */
-    fun chooseReserveDate(startDate: Date, endDate: Date): Unit {
-        // Use LotteryWinner.selectedCampsite for this
-        return TODO("Provide the return value")
-    }
-
 }
