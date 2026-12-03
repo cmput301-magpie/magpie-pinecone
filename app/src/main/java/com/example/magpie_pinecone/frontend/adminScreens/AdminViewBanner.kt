@@ -17,11 +17,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
-import com.example.magpie_pinecone.ui.theme.PineconePurple
 
 /**
  * Purple banner shown at the top while an admin is acting as an entrant or owner,
@@ -38,7 +36,7 @@ fun AdminViewBanner(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(PineconePurple)
+            .background(MaterialTheme.colorScheme.primary)
             .statusBarsPadding()   // Keeps the banner below the phone's clock and battery icons
             .padding(
                 start = 16.dp,
@@ -49,7 +47,7 @@ fun AdminViewBanner(
         Icon(
             imageVector = Icons.Outlined.AdminPanelSettings,
             contentDescription = null,
-            tint = Color.White,
+            tint = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier.size(20.dp)
         )
         Spacer(modifier = Modifier.width(8.dp))
@@ -57,7 +55,7 @@ fun AdminViewBanner(
         // weight(1f) pushes the button to the right
         Text(
             text = text,
-            color = Color.White,
+            color = MaterialTheme.colorScheme.onPrimary,
             style = MaterialTheme.typography.labelLarge,
             modifier = Modifier.weight(1f)
         )
@@ -65,7 +63,7 @@ fun AdminViewBanner(
         TextButton(onClick = onBackToAdmin) {
             Text(
                 text = "Back to admin",
-                color = Color.White
+                color = MaterialTheme.colorScheme.onPrimary
             )
         }
     }

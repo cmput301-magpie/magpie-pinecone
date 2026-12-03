@@ -30,10 +30,9 @@ import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
 import com.example.magpie_pinecone.EditProfile
 import com.example.magpie_pinecone.backend.UserClasses.User
-import com.example.magpie_pinecone.ui.components.ProfileImage
 import com.example.magpie_pinecone.ui.components.PillButton
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
-import com.example.magpie_pinecone.ui.theme.DeclineRed
+import com.example.magpie_pinecone.ui.components.ProfileImage
 
 /*
  * ProfileScreen.kt contains all relevant functions for displaying the entrant's profile.
@@ -149,7 +148,7 @@ fun ProfileScreen(
                     showFirstAlert = true
                 },
                 colors = ButtonDefaults.textButtonColors(
-                    contentColor = DeclineRed
+                    contentColor = MaterialTheme.colorScheme.error
                 ),
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
@@ -250,7 +249,7 @@ fun ProfileScreen(
                         Text(
                             text = "Delete forever",
                             style = MaterialTheme.typography.bodyLarge,
-                            color = DeclineRed
+                            color = MaterialTheme.colorScheme.error
                         )
                     }
                 },

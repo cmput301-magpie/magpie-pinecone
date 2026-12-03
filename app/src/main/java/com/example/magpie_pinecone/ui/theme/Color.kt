@@ -30,3 +30,25 @@ val DarkSurfaceContainer = Color(0xFF2B2930) // bottom nav bar color in dark mod
 val DarkOutline = Color(0xFF49454F)
 val DarkError = Color(0xFFFFB4AB)
 val DarkOnError = Color(0xFF690005)
+
+// ---------- Colour-blind theme colors ----------
+// Based on the Okabe-Ito colour-blind-safe palette. "Positive" is used for actions like
+// Reserve, and "Negative" for actions like Decline, so the two never rely on red vs green.
+
+// Protanopia (red-weak): blue for main and positive actions, vermillion for negative ones
+val ProtanPrimary = Color(0xFF0072B2)
+val ProtanSecondary = Color(0xFF00517F)
+val ProtanPositive = Color(0xFF0072B2)
+val ProtanNegative = Color(0xFFD55E00)
+
+// Deuteranopia (green-weak): bright blue for main and positive actions, deep orange for negative ones
+val DeutanPrimary = Color(0xFF1A73E8)
+val DeutanSecondary = Color(0xFF0B4FA8)
+val DeutanPositive = Color(0xFF1A73E8)
+val DeutanNegative = Color(0xFFE65100)
+
+// Tritanopia (blue-yellow): pink for main actions, teal for positive, dark red for negative
+val TritanPrimary = Color(0xFFD81B60)
+val TritanSecondary = Color(0xFFA0144A)
+val TritanPositive = Color(0xFF00796B)
+val TritanNegative = Color(0xFFB71C1C)

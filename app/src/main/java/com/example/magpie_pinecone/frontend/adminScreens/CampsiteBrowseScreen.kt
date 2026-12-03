@@ -30,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
 import com.example.magpie_pinecone.ui.components.StarRating
-import com.example.magpie_pinecone.ui.theme.DeclineRed
 
 /*
  * CampsiteBrowseScreen.kt contains the admin screen for browsing and removing campsites.
@@ -108,7 +107,7 @@ fun CampsiteBrowseScreen(
                         onDeleteCampsite(campsite)
                     }
                 ) {
-                    Text(text = "Remove", color = DeclineRed)
+                    Text(text = "Remove", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {

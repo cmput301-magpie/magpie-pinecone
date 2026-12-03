@@ -27,6 +27,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -38,9 +39,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.magpie_pinecone.R
-import com.example.magpie_pinecone.ui.theme.LavenderSurface
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
-import com.example.magpie_pinecone.ui.theme.OutlineLavender
 import com.example.magpie_pinecone.ui.theme.StarGold
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -117,7 +116,7 @@ fun PineconeTextField(
 
 /**
  * Rounded "pill" button with an optional icon on the left.
- * Default color is the pill purple. Pass ReserveGreen / DeclineRed for other buttons.
+ * Default color is the theme's secondary color. Pass MaterialTheme.colorScheme.tertiary (Reserve) or .error (Decline) for other buttons.
  */
 @Composable
 fun PillButton(
@@ -133,7 +132,10 @@ fun PillButton(
         modifier = modifier,
         enabled = enabled,
         shape = RoundedCornerShape(50),   // 50% makes the ends fully round
-        colors = ButtonDefaults.buttonColors(containerColor = containerColor)
+        colors = ButtonDefaults.buttonColors(
+            containerColor = containerColor,
+            contentColor = contentColorFor(containerColor)   // White or black text, whichever suits the button colour
+        )
     ) {
         if (icon != null) {
             Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))

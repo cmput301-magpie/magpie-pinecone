@@ -35,15 +35,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
-import com.example.magpie_pinecone.backend.sharedDataClasses.ImageData
 import com.example.magpie_pinecone.backend.sharedDataClasses.ImageViewModel
 import com.example.magpie_pinecone.ui.components.ImageCarousel
+import com.example.magpie_pinecone.ui.components.LocationPickerMap
 import com.example.magpie_pinecone.ui.components.PillButton
 import com.example.magpie_pinecone.ui.components.PineconeTextField
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
-import com.example.magpie_pinecone.ui.theme.PineconePurple
-import com.example.magpie_pinecone.ui.components.LocationPickerMap
 import com.google.firebase.firestore.GeoPoint
 
 /*
@@ -227,7 +225,7 @@ fun EditCampsiteScreen(
             },
             enabled = canSubmit,   // Off until every required field is filled in
             icon = Icons.Filled.Check,
-            containerColor = PineconePurple,
+            containerColor = MaterialTheme.colorScheme.primary,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 12.dp)

@@ -45,17 +45,14 @@ import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
 import com.example.magpie_pinecone.backend.entrantClasses.Entrant
 import com.example.magpie_pinecone.backend.lotteryClasses.Lottery
 import com.example.magpie_pinecone.backend.lotteryClasses.LotteryDB
-import com.example.magpie_pinecone.ui.components.NotifsInbox
-import com.example.magpie_pinecone.ui.components.CampsiteImage
-import com.example.magpie_pinecone.ui.components.PillButton
-import com.example.magpie_pinecone.ui.components.StarRating
 import com.example.magpie_pinecone.backend.lotteryClasses.confirmedCampsites
 import com.example.magpie_pinecone.backend.notificationClasses.formatDateRange
-import com.example.magpie_pinecone.ui.theme.LeaveRed
+import com.example.magpie_pinecone.ui.components.CampsiteImage
+import com.example.magpie_pinecone.ui.components.NotifsInbox
+import com.example.magpie_pinecone.ui.components.PillButton
+import com.example.magpie_pinecone.ui.components.StarRating
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
 import com.example.magpie_pinecone.ui.theme.OutlineLavender
-import com.example.magpie_pinecone.ui.theme.PineconePurple
-import com.example.magpie_pinecone.ui.theme.ReserveGreen
 
 /*
  * EntrantHomeScreen.kt contains all relevant functions for displaying the entrant's home screen.
@@ -224,8 +221,8 @@ fun EntrantHomeScreen(
 
         ExtendedFloatingActionButton(
             onClick = onMyReservations,
-            containerColor = PineconePurple,
-            contentColor = Color.White,
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(
@@ -264,7 +261,7 @@ private fun HomeWelcomeBanner(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(PineconePurple)
+            .background(MaterialTheme.colorScheme.primary)
             .padding(
                 horizontal = 28.dp,
                 vertical = 26.dp
@@ -275,7 +272,7 @@ private fun HomeWelcomeBanner(
             style = MaterialTheme.typography.headlineMedium.copy(
                 fontWeight = FontWeight.SemiBold
             ),
-            color = Color.White
+            color = MaterialTheme.colorScheme.onPrimary
         )
     }
 }
@@ -461,7 +458,7 @@ private fun WinnerActions(
             Text(
                 text = "You won the lottery!",
                 style = MaterialTheme.typography.bodyMedium,
-                color = ReserveGreen
+                color = MaterialTheme.colorScheme.tertiary
             )
 
             if (bookingDates.isNotBlank()) {
@@ -476,7 +473,7 @@ private fun WinnerActions(
         PillButton(
             text = "Reserve",
             onClick = onReserveLottery,
-            containerColor = ReserveGreen
+            containerColor = MaterialTheme.colorScheme.tertiary
         )
     }
 }
@@ -538,8 +535,8 @@ private fun LotteryEntryActions(
                 bottomEnd = 24.dp
             ),
             colors = ButtonDefaults.buttonColors(
-                containerColor = LeaveRed,
-                contentColor = Color.White
+                containerColor = MaterialTheme.colorScheme.error,
+                contentColor = MaterialTheme.colorScheme.onError
             ),
             elevation = ButtonDefaults.buttonElevation(
                 defaultElevation = 0.dp

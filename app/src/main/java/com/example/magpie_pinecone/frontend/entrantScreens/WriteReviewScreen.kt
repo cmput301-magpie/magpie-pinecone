@@ -26,7 +26,6 @@ import com.example.magpie_pinecone.ui.components.PineconeTextField
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
 import com.example.magpie_pinecone.ui.components.StarRatingInput
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
-import com.example.magpie_pinecone.ui.theme.PineconePurple
 
 /*
  * WriteReviewScreen.kt contains all relevant functions for displaying the screen to write a campsite review.
@@ -118,7 +117,7 @@ fun WriteReviewScreen(
         PillButton(
             text = if (isEdit) "Update review" else "Submit review",
             onClick = { onSubmit(rating, comment.trim()) },
-            containerColor = PineconePurple,
+            containerColor = MaterialTheme.colorScheme.primary,
             enabled = rating in 1..5 && comment.isNotBlank(),
             modifier = Modifier
                 .fillMaxWidth()

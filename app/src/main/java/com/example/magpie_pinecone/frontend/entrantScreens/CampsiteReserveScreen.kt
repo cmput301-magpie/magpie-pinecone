@@ -15,6 +15,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
@@ -25,6 +26,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,16 +44,12 @@ import com.example.magpie_pinecone.backend.campsiteClasses.CampsiteDB
 import com.example.magpie_pinecone.backend.reservationClasses.ReservationDB
 import com.example.magpie_pinecone.ui.components.PillButton
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
-import com.example.magpie_pinecone.ui.theme.DeclineRed
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
-import com.example.magpie_pinecone.ui.theme.ReserveGreen
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
 
 /*
  * CampsiteReserveScreen.kt contains all relevant functions for displaying a reserve campsite screen.
@@ -216,7 +214,7 @@ fun CampsiteReserveScreen(
                         onReserved(day, utcMillisToLocalDate(endMillis))
                     }
                 },
-                containerColor = ReserveGreen,
+                containerColor = MaterialTheme.colorScheme.tertiary,
                 enabled = checked && selectedDateMillis != null && selectedEndDateMillis != null,   // Rules ticked and a range picked
                 modifier = Modifier
                     .fillMaxWidth()
@@ -228,7 +226,7 @@ fun CampsiteReserveScreen(
                 onClick = {
                     showDeclineDialog = true
                 },   // Ask first, since declining can't be undone
-                containerColor = DeclineRed,
+                containerColor = MaterialTheme.colorScheme.error,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)

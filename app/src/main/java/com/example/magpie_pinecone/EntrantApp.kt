@@ -1,72 +1,74 @@
 package com.example.magpie_pinecone
 
 import android.widget.Toast
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Text
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.key
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.remember
-import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.compose.NavHost
-import androidx.navigation.compose.composable
-import androidx.navigation.compose.currentBackStackEntryAsState
-import androidx.navigation.compose.rememberNavController
-import com.example.magpie_pinecone.frontend.entrantScreens.AppPolicyGuidelinesScreen
-import com.example.magpie_pinecone.frontend.entrantScreens.CampsiteDetailsScreen
-import com.example.magpie_pinecone.frontend.entrantScreens.CampsiteReserveScreen
-import com.example.magpie_pinecone.frontend.entrantScreens.CampsiteResultScreen
-import com.example.magpie_pinecone.backend.notificationClasses.EntrantNotificationController
-import com.example.magpie_pinecone.backend.notificationClasses.NotificationDB
-import com.example.magpie_pinecone.frontend.entrantScreens.EntrantNotificationsScreen
-import com.example.magpie_pinecone.frontend.entrantScreens.EntrantHomeScreen
-import com.example.magpie_pinecone.frontend.entrantScreens.EntrantViewReservationsScreen
-import com.example.magpie_pinecone.frontend.entrantScreens.ProfileScreen
-import com.example.magpie_pinecone.frontend.entrantScreens.SearchCampsiteScreen
-import com.example.magpie_pinecone.frontend.entrantScreens.EditProfileScreen
-import com.example.magpie_pinecone.frontend.entrantScreens.WriteReviewScreen
-import kotlinx.serialization.Serializable
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import com.example.magpie_pinecone.backend.UserClasses.UserDB
-import androidx.compose.ui.platform.LocalContext
-import com.example.magpie_pinecone.backend.UserClasses.User
-import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
-import com.example.magpie_pinecone.backend.campsiteClasses.CampsiteDB
-import com.example.magpie_pinecone.backend.reservationClasses.Reservation
-import com.example.magpie_pinecone.backend.reservationClasses.ReservationDB
-import com.example.magpie_pinecone.backend.reviewClasses.Review
-import com.example.magpie_pinecone.backend.reviewClasses.ReviewDB
-import com.example.magpie_pinecone.backend.entrantClasses.EntrantHandler
-import com.example.magpie_pinecone.backend.lotteryClasses.Lottery
-import com.example.magpie_pinecone.backend.entrantClasses.Entrant
-import com.example.magpie_pinecone.backend.lotteryClasses.LotteryDB
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
 import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
-import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.navigation.NavDestination.Companion.hasRoute
-import com.example.magpie_pinecone.backend.lotteryClasses.isWaitlistFull
-import com.example.magpie_pinecone.backend.lotteryClasses.pickLotteryForCampsite
-import com.example.magpie_pinecone.frontend.entrantScreens.ScanQRCodeScreen
-import com.example.magpie_pinecone.frontend.entrantScreens.SettingsScreen
-import com.example.magpie_pinecone.frontend.entrantScreens.NotificationSettingsScreen
-import com.example.magpie_pinecone.ui.components.ComingSoonScreen
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import com.example.magpie_pinecone.backend.messageClasses.Message
-import com.example.magpie_pinecone.backend.messageClasses.MessageDB
-import com.example.magpie_pinecone.frontend.userScreens.ConversationScreen
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavDestination.Companion.hierarchy
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.magpie_pinecone.backend.UserClasses.User
+import com.example.magpie_pinecone.backend.UserClasses.UserDB
+import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
+import com.example.magpie_pinecone.backend.campsiteClasses.CampsiteDB
+import com.example.magpie_pinecone.backend.entrantClasses.Entrant
+import com.example.magpie_pinecone.backend.entrantClasses.EntrantHandler
+import com.example.magpie_pinecone.backend.lotteryClasses.Lottery
+import com.example.magpie_pinecone.backend.lotteryClasses.LotteryDB
+import com.example.magpie_pinecone.backend.lotteryClasses.confirmedCampsites
 import com.example.magpie_pinecone.backend.lotteryClasses.isBookingOpen
 import com.example.magpie_pinecone.backend.lotteryClasses.isRegistrationOpen
+import com.example.magpie_pinecone.backend.lotteryClasses.isWaitlistFull
+import com.example.magpie_pinecone.backend.lotteryClasses.pickLotteryForCampsite
+import com.example.magpie_pinecone.backend.messageClasses.Message
+import com.example.magpie_pinecone.backend.messageClasses.MessageDB
+import com.example.magpie_pinecone.backend.notificationClasses.EntrantNotificationController
+import com.example.magpie_pinecone.backend.notificationClasses.NotificationDB
 import com.example.magpie_pinecone.backend.notificationClasses.formatDateRange
+import com.example.magpie_pinecone.backend.reservationClasses.Reservation
+import com.example.magpie_pinecone.backend.reservationClasses.ReservationDB
+import com.example.magpie_pinecone.backend.reviewClasses.Review
+import com.example.magpie_pinecone.backend.reviewClasses.ReviewDB
+import com.example.magpie_pinecone.frontend.entrantScreens.AppPolicyGuidelinesScreen
+import com.example.magpie_pinecone.frontend.entrantScreens.AppearanceScreen
+import com.example.magpie_pinecone.frontend.entrantScreens.CampsiteDetailsScreen
 import com.example.magpie_pinecone.frontend.entrantScreens.CampsitePickerDialog
-import com.example.magpie_pinecone.backend.lotteryClasses.confirmedCampsites
+import com.example.magpie_pinecone.frontend.entrantScreens.CampsiteReserveScreen
+import com.example.magpie_pinecone.frontend.entrantScreens.CampsiteResultScreen
+import com.example.magpie_pinecone.frontend.entrantScreens.EditProfileScreen
+import com.example.magpie_pinecone.frontend.entrantScreens.EntrantHomeScreen
+import com.example.magpie_pinecone.frontend.entrantScreens.EntrantNotificationsScreen
+import com.example.magpie_pinecone.frontend.entrantScreens.EntrantViewReservationsScreen
+import com.example.magpie_pinecone.frontend.entrantScreens.NotificationSettingsScreen
+import com.example.magpie_pinecone.frontend.entrantScreens.ProfileScreen
+import com.example.magpie_pinecone.frontend.entrantScreens.ScanQRCodeScreen
+import com.example.magpie_pinecone.frontend.entrantScreens.SearchCampsiteScreen
+import com.example.magpie_pinecone.frontend.entrantScreens.SettingsScreen
+import com.example.magpie_pinecone.frontend.entrantScreens.WriteReviewScreen
+import com.example.magpie_pinecone.frontend.userScreens.ConversationScreen
+import com.example.magpie_pinecone.ui.components.ComingSoonScreen
+import com.example.magpie_pinecone.ui.theme.AppearanceSettings
+import kotlinx.serialization.Serializable
 
 /*
  * EntrantApp.kt contains all relevant functions for navigating between entrant screens.
@@ -114,6 +116,9 @@ object EditProfile
 
 @Serializable
 object NotificationSettings
+
+@Serializable
+object Appearance
 
 @Serializable
 object EntrantNotifications
@@ -252,7 +257,7 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                             (destination == EntrantDestination.HOME &&
                                     currentDestination?.hasRoute(EntrantNotifications::class) == true) ||
                             (destination == EntrantDestination.SETTINGS &&
-                                    currentDestination?.hasRoute(NotificationSettings::class) == true),
+                                    (currentDestination?.hasRoute(NotificationSettings::class) == true || currentDestination?.hasRoute(Appearance::class) == true)),
                     onClick = {
                         navController.navigate(destination.route) {
                             popUpTo(EntrantDestination.HOME.route) {
@@ -767,10 +772,29 @@ fun EntrantApp(androidId: String, onProfileDeleted: () -> Unit) {
                     onNotifications = {
                         navController.navigate(NotificationSettings)
                     },
+                    onAppearance = {
+                        navController.navigate(Appearance)
+                    },
                     onComingSoon = {
                         navController.navigate(ComingSoon)
                     },
                     curUser = curUser
+                )
+            }
+
+            // Appearance (theme) settings, opened from Settings
+            composable<Appearance> {
+                AppearanceScreen(
+                    currentTheme = AppearanceSettings.theme,
+                    customColor = AppearanceSettings.customColor,
+                    customDarkBase = AppearanceSettings.customDarkBase,
+                    onSelectTheme = { theme ->
+                        AppearanceSettings.selectTheme(context, theme)
+                    },
+                    onSaveCustomTheme = { color, darkBase ->
+                        AppearanceSettings.saveCustomTheme(context, color, darkBase)
+                    },
+                    onBack = { navController.popBackStack() }
                 )
             }
 

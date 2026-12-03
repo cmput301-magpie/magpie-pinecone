@@ -41,9 +41,7 @@ import androidx.compose.ui.unit.dp
 import com.example.magpie_pinecone.backend.notificationClasses.Notification
 import com.example.magpie_pinecone.ui.components.PillButton
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
-import com.example.magpie_pinecone.ui.theme.DeclineRed
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
-import com.example.magpie_pinecone.ui.theme.ReserveGreen
 import java.text.DateFormat
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -331,7 +329,7 @@ private fun SentNotificationCard(
                         PillButton(
                             text = "Accept",
                             onClick = onAccept,
-                            containerColor = ReserveGreen,
+                            containerColor = MaterialTheme.colorScheme.tertiary,
                             modifier = Modifier.weight(1f)
                         )
                     }
@@ -339,7 +337,7 @@ private fun SentNotificationCard(
                         PillButton(
                             text = "Decline",
                             onClick = onDecline,
-                            containerColor = DeclineRed,
+                            containerColor = MaterialTheme.colorScheme.error,
                             modifier = Modifier.weight(1f)
                         )
                     }
