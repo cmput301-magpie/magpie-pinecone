@@ -20,7 +20,7 @@ Magpie Pinecone is an Android campsite management application that uses a lotter
 
 The app uses Google Maps. To run it with working maps on your system:
 
-1. Get the Maps API key from Rakshit (shared privately, never posted on GitHub).
+1. Get the Maps API key (shared privately on discord, never posted on GitHub).
 2. Open `local.properties` in the project root folder and add this line at the bottom (no quotes):
    ```properties
    MAPS_API_KEY=your_key_here
