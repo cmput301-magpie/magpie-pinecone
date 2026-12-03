@@ -50,6 +50,7 @@ import com.example.magpie_pinecone.ui.theme.DeclineRed
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
 import java.text.SimpleDateFormat
 import java.util.Locale
+import androidx.compose.material.icons.outlined.Map
 
 /*
  * EntrantViewReservationsScreen.kt contains all relevant functions for displaying the entrant's reservations.
@@ -137,6 +138,7 @@ fun EntrantViewReservationsScreen(
         when (selectedTabIndex) {
             0 -> ActiveEntrantReservations(activeReservations, campsiteDB, returnReservation, onCancelled, onMessageOwner)
             1 -> PastEntrantReservations(campsiteDB)
+            2 -> ReservationsMapTab(campsiteDB, Modifier.weight(1f))   // WOW: map of past + active reservations
         }
     }
 }

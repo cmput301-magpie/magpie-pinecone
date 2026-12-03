@@ -68,6 +68,10 @@ import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material3.FilterChip
+import androidx.compose.runtime.saveable.rememberSaveable
 
 /*
  * SearchCampsiteScreen.kt contains all relevant functions for displaying the campsite search screen.
@@ -79,6 +83,7 @@ import java.util.TimeZone
  * SearchFilterDialog allows the entrant to enter a location or number of guests.
  * AvailableDatesDialog allows the entrant to select a booking date range.
  * SearchResultCard displays one campsite in the results, with its picture, price, occupancy and rating.
+ * CampsiteMapView (in CampsiteMapView.kt) shows the results on a map when the Map chip is picked.
  */
 
 private enum class SearchFilter {
@@ -131,6 +136,7 @@ fun SearchCampsiteScreen(
     var showFilters by remember { mutableStateOf(false) }
     var editingFilter by remember { mutableStateOf<SearchFilter?>(null) }
     var showDatePicker by remember { mutableStateOf(false) }
+    var showMap by rememberSaveable { mutableStateOf(false) }   // false = list, true = map (kept when coming back from details)
 
     // Prevent an older search from replacing the results of a newer search
     var searchRequest by remember { mutableStateOf(0) }
@@ -192,6 +198,37 @@ fun SearchCampsiteScreen(
             )
         }
 
+        // List / Map toggle (Map view is our WOW factor)
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.padding(top = 8.dp)
+        ) {
+            FilterChip(
+                selected = !showMap,
+                onClick = { showMap = false },
+                label = { Text("List") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.List,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            )
+            FilterChip(
+                selected = showMap,
+                onClick = { showMap = true },
+                label = { Text("Map") },
+                leadingIcon = {
+                    Icon(
+                        imageVector = Icons.Outlined.Map,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            )
+        }
+
         Box(
             modifier = Modifier.align(Alignment.End)
         ) {
@@ -230,7 +267,15 @@ fun SearchCampsiteScreen(
         }
 
         // Only say "no results" after searching, so it doesn't flash on screen first
-        if (isLoaded && campsites.isEmpty()) {
+        if (showMap) {
+            // WOW factor: show the search results on a map around the entrant (Map view)
+            CampsiteMapView(
+                campsites = campsites,
+                onCampsiteClick = onCampsiteClick,
+                modifier = Modifier.weight(1f)
+            )
+        } else if (isLoaded && campsites.isEmpty()) {
+            // Only say "no results" after searching, so it doesn't flash on screen first
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
