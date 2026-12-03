@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
 import com.example.magpie_pinecone.backend.reviewClasses.Review
 import com.example.magpie_pinecone.ui.components.ImageCarousel
+import com.example.magpie_pinecone.ui.components.CampsiteLocationMap
 import com.example.magpie_pinecone.ui.components.CampsiteImage
 import com.example.magpie_pinecone.ui.components.PillButton
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
@@ -217,6 +218,11 @@ fun CampsiteDetailsLayout(
             Text(
                 text = campsite.location.ifBlank { "No location provided." },
                 style = MaterialTheme.typography.bodyMedium
+            )
+
+            // Small map with a pin, only when the owner set a map location
+            CampsiteLocationMap(
+                campsite = campsite
             )
 
             ReviewsSection(

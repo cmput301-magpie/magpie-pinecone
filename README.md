@@ -16,6 +16,25 @@ Magpie Pinecone is an Android campsite management application that uses a lotter
 - [dxia2p](https://github.com/dxia2p)
 - [Rakshit-or-shadow](https://github.com/Rakshit-or-shadow)
 
+## Map Setup
+
+The app uses Google Maps. To run it with working maps on your system:
+
+1. Get the Maps API key from Rakshit (shared privately, never posted on GitHub).
+2. Open `local.properties` in the project root folder and add this line at the bottom (no quotes):
+   ```properties
+   MAPS_API_KEY=your_key_here
+   ```
+   `local.properties` is in `.gitignore`, so the key is never pushed.
+3. Get your debug SHA-1 by running this in the Android Studio terminal:
+   ```
+   ./gradlew signingReport
+   ```
+   Copy the `SHA1` line under `Variant: debug` and send it to Rakshit so it can be added to the key.
+4. Sync Gradle (File → Sync Project with Gradle Files), then run the app. Key changes can take up to 5 minutes to apply.
+
+Do not paste the real key into `AndroidManifest.xml`. It must stay as `${MAPS_API_KEY}`.
+
 ## AI Acknowledgement
 
 AI tools were used throughout the development of this project to assist with resolving errors, generating data, refactoring code, implementation, testing and documentation.
@@ -49,3 +68,9 @@ AI tools were used throughout the development of this project to assist with res
 
 Library used to create CSV files:
 https://github.com/jsoizo/kotlin-csv
+
+Google Maps for Jetpack Compose (map screens):
+https://github.com/googlemaps/android-maps-compose
+
+Google Play services Location (finding the device's location):
+https://developers.google.com/android/reference/com/google/android/gms/location/FusedLocationProviderClient

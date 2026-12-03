@@ -43,13 +43,15 @@ import com.example.magpie_pinecone.ui.components.PineconeTextField
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
 import com.example.magpie_pinecone.ui.theme.PineconePurple
+import com.example.magpie_pinecone.ui.components.LocationPickerMap
+import com.google.firebase.firestore.GeoPoint
 
 /*
  * EditCampsiteScreen.kt contains all relevant functions for displaying the screen to register/edit a campsite.
  *
  * Composable Functions:
  * EditCampsiteScreen displays the screen to register/edit a campsite, with fields for each required detail.
- * MapLocationPlaceholder displays the box where the campsite's map location will go.
+ * LocationPickerMap (in MapComponents.kt) lets the owner tap the map to pin the campsite's location.
  * ShowEditCampsiteScreenPreview displays a preview of EditCampsiteScreen for reference.
  */
 
@@ -89,7 +91,7 @@ fun EditCampsiteScreen(
     var tags by remember { mutableStateOf(campsite.tags.joinToString(", ")) }
     var rules by remember { mutableStateOf(campsite.rulesAndPolicy) }   // Rules and cancellation policy
     val imageDataList by imageViewModel.images.collectAsStateWithLifecycle()
-    //    var mapLocation by remember { mutableStateOf("")}  // TEMPORARY, NEED TO IMPLEMENT MAP
+    var mapLocation by remember { mutableStateOf<GeoPoint?>(campsite.mapLocation) }   // Where the owner pinned the campsite
 
     // Check the required fields (US 02.01.01, US 02.01.02)
     val priceNumber = price.toDoubleOrNull()
@@ -185,7 +187,11 @@ fun EditCampsiteScreen(
                 singleLine = false   // Rules can be a few lines long
             )
 
-            MapLocationPlaceholder()
+            // Owner taps the map to pin where the campsite is (US 02.01.02)
+            LocationPickerMap(
+                pickedLocation = mapLocation,
+                onLocationPicked = { mapLocation = it }
+            )
         }
 
         // Tell the owner why the button is off
@@ -212,6 +218,8 @@ fun EditCampsiteScreen(
                 campsite.tags = tags.split(",").map { it.trim() }.filter { it.isNotEmpty() }
                 // Entrants read these on the reserve screen before confirming (US 02.11.01)
                 campsite.rulesAndPolicy = rules
+                // Save the pin the owner dropped on the map (null if they never picked one)
+                campsite.mapLocation = mapLocation
 
                 campsite.images = imageDataList.toMutableList()
 

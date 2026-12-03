@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -19,6 +21,17 @@ android {
         versionName = "1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+
+
+        // Read the Google Maps API key from local.properties.
+        // local.properties is in .gitignore, so the key never gets pushed to GitHub.
+        val localProperties = Properties()
+        val localPropertiesFile = rootProject.file("local.properties")
+        if (localPropertiesFile.exists()) {
+            localPropertiesFile.inputStream().use { localProperties.load(it) }
+        }
+        // Give the key to AndroidManifest.xml, where it is used as ${MAPS_API_KEY}
+        manifestPlaceholders["MAPS_API_KEY"] = localProperties.getProperty("MAPS_API_KEY", "")
     }
 
     buildTypes {
@@ -68,5 +81,11 @@ dependencies {
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.google.android.gms:play-services-code-scanner:16.1.0")
     implementation("com.google.firebase:firebase-storage")
+
+    // Google Maps for Jetpack Compose (this also brings in the Maps SDK itself)
+    implementation("com.google.maps.android:maps-compose:8.4.0")
+    // Gets the phone's current location (for "campsites near me")
+    implementation("com.google.android.gms:play-services-location:21.4.0")
+
     implementation("com.jsoizo:kotlin-csv:2.1.0") // This is for writing CSV
 }
