@@ -50,7 +50,6 @@ import com.example.magpie_pinecone.ui.components.PillButton
 import com.example.magpie_pinecone.ui.components.PineconeTextField
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
-import com.example.magpie_pinecone.ui.theme.PineconePurple
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -354,7 +353,7 @@ fun EditLotteryScreen(
                 onSubmit(lottery)
             },
             enabled = canSubmit,
-            containerColor = PineconePurple,
+            containerColor = MaterialTheme.colorScheme.primary,
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(top = 12.dp)

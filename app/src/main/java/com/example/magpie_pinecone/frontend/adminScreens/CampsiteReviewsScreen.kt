@@ -28,7 +28,6 @@ import com.example.magpie_pinecone.backend.reviewClasses.Review
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
 import com.example.magpie_pinecone.ui.components.ReviewCard
 import com.example.magpie_pinecone.ui.components.StarRating
-import com.example.magpie_pinecone.ui.theme.DeclineRed
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
 import java.util.Date
 
@@ -207,11 +206,11 @@ private fun AdminReviewButtons(
     ) {
         if (hasRating) {
             TextButton(onClick = onRemoveRating) {
-                Text(text = "Remove rating", color = DeclineRed)
+                Text(text = "Remove rating", color = MaterialTheme.colorScheme.error)
             }
         }
         TextButton(onClick = onRemoveReview) {
-            Text(text = "Remove review", color = DeclineRed)
+            Text(text = "Remove review", color = MaterialTheme.colorScheme.error)
         }
     }
 }

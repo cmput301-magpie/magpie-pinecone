@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilledIconButton
@@ -21,7 +22,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,14 +45,7 @@ import com.example.magpie_pinecone.backend.adminClasses.AdminImageItem
 import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
 import com.example.magpie_pinecone.backend.sharedDataClasses.ImageData
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
-import com.example.magpie_pinecone.ui.theme.DeclineRed
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
-import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.TextButton
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 
 /*
  * ImageBrowseScreen.kt contains the admin screen for browsing and deleting uploaded images.
@@ -132,7 +131,7 @@ fun ImageBrowseScreen(
                         onDeleteImage(item)
                     }
                 ) {
-                    Text(text = "Delete", color = DeclineRed)
+                    Text(text = "Delete", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {
@@ -199,7 +198,7 @@ fun AdminImageBrowseCard(
                     onClick = onDelete,
                     colors = IconButtonDefaults.filledIconButtonColors(
                         containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
-                        contentColor = DeclineRed
+                        contentColor = MaterialTheme.colorScheme.error
                     )
                 ) {
                     Icon(

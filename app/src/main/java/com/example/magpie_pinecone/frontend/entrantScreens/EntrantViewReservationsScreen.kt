@@ -1,7 +1,6 @@
 package com.example.magpie_pinecone.frontend.entrantScreens
 
 import android.provider.Settings
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -46,11 +45,9 @@ import com.example.magpie_pinecone.backend.campsiteClasses.CampsiteDB
 import com.example.magpie_pinecone.backend.reservationClasses.Reservation
 import com.example.magpie_pinecone.backend.reservationClasses.ReservationDB
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
-import com.example.magpie_pinecone.ui.theme.DeclineRed
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
 import java.text.SimpleDateFormat
 import java.util.Locale
-import androidx.compose.material.icons.outlined.Map
 
 /*
  * EntrantViewReservationsScreen.kt contains all relevant functions for displaying the entrant's reservations.
@@ -381,7 +378,7 @@ private fun ReservationRow(
             TextButton(
                 onClick = onCancel,
                 colors = ButtonDefaults.textButtonColors(
-                    contentColor = DeclineRed
+                    contentColor = MaterialTheme.colorScheme.error
                 )
             ) {
                 Text("Cancel")

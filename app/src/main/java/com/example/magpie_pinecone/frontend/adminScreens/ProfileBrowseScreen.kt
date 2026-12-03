@@ -29,7 +29,6 @@ import androidx.compose.ui.unit.dp
 import com.example.magpie_pinecone.backend.UserClasses.AccountType
 import com.example.magpie_pinecone.backend.UserClasses.User
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
-import com.example.magpie_pinecone.ui.theme.DeclineRed
 
 /*
  * ProfileBrowseScreen.kt contains the admin screen for browsing and removing profiles.
@@ -140,7 +139,7 @@ fun ProfileBrowseScreen(
                         onProfileDelete(profile)
                     }
                 ) {
-                    Text(text = "Remove", color = DeclineRed)
+                    Text(text = "Remove", color = MaterialTheme.colorScheme.error)
                 }
             },
             dismissButton = {

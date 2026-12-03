@@ -37,16 +37,14 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
 import com.example.magpie_pinecone.backend.reviewClasses.Review
-import com.example.magpie_pinecone.ui.components.ImageCarousel
-import com.example.magpie_pinecone.ui.components.CampsiteLocationMap
 import com.example.magpie_pinecone.ui.components.CampsiteImage
+import com.example.magpie_pinecone.ui.components.CampsiteLocationMap
+import com.example.magpie_pinecone.ui.components.ImageCarousel
 import com.example.magpie_pinecone.ui.components.PillButton
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
 import com.example.magpie_pinecone.ui.components.ReviewCard
 import com.example.magpie_pinecone.ui.components.StarRating
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
-import com.example.magpie_pinecone.ui.theme.PineconePurple
-import com.example.magpie_pinecone.ui.theme.ReserveGreen
 import java.util.Date
 
 /*
@@ -111,7 +109,7 @@ fun CampsiteDetailsScreen(
             PillButton(
                 text = "Reserve",
                 onClick = onReserve,
-                containerColor = ReserveGreen,
+                containerColor = MaterialTheme.colorScheme.tertiary,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(52.dp)
@@ -128,7 +126,7 @@ fun CampsiteDetailsScreen(
         PillButton(
             text = enterText,
             onClick = onSubmit,
-            containerColor = PineconePurple,
+            containerColor = MaterialTheme.colorScheme.primary,
             enabled = registrationOpen && !waitlistFull,
             modifier = Modifier
                 .fillMaxWidth()
@@ -470,7 +468,7 @@ private fun WriteReviewAction(
         PillButton(
             text = if (hasReviewed) "Edit your review" else "Write a review",
             onClick = onWriteReview,
-            containerColor = PineconePurple,
+            containerColor = MaterialTheme.colorScheme.primary,
             enabled = canReview,
             modifier = Modifier
                 .fillMaxWidth()

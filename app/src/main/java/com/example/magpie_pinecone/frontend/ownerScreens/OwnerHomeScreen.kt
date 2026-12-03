@@ -21,8 +21,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.MoreHoriz
 import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.AddCircleOutline
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.DropdownMenu
@@ -54,11 +54,10 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
 import com.example.magpie_pinecone.backend.lotteryClasses.Lottery
-import com.example.magpie_pinecone.ui.components.PillButton
 import com.example.magpie_pinecone.ui.components.CampsiteImage
+import com.example.magpie_pinecone.ui.components.PillButton
 import com.example.magpie_pinecone.ui.components.StarRating
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
-import com.example.magpie_pinecone.ui.theme.PineconePurple
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -210,7 +209,7 @@ private fun OwnerWelcomeBanner() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .background(PineconePurple)
+            .background(MaterialTheme.colorScheme.primary)
             .padding(
                 horizontal = 28.dp,
                 vertical = 26.dp
@@ -221,7 +220,7 @@ private fun OwnerWelcomeBanner() {
             style = MaterialTheme.typography.headlineMedium.copy(
                 fontWeight = FontWeight.SemiBold
             ),
-            color = Color.White
+            color = MaterialTheme.colorScheme.onPrimary
         )
     }
 }
@@ -689,8 +688,8 @@ private fun OwnerActionButton(
 ) {
     ExtendedFloatingActionButton(
         onClick = onClick,
-        containerColor = PineconePurple,
-        contentColor = Color.White,
+        containerColor = MaterialTheme.colorScheme.primary,
+        contentColor = MaterialTheme.colorScheme.onPrimary,
         modifier = modifier
     ) {
         Icon(

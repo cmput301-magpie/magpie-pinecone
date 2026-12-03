@@ -40,7 +40,6 @@ import com.example.magpie_pinecone.backend.campsiteClasses.campsitesWithinRadius
 import com.example.magpie_pinecone.ui.components.DEFAULT_MAP_CENTER
 import com.example.magpie_pinecone.ui.components.geoPointToLatLng
 import com.example.magpie_pinecone.ui.components.pineconeMapProperties
-import com.example.magpie_pinecone.ui.theme.PineconePurple
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.maps.CameraUpdateFactory
@@ -184,8 +183,8 @@ fun CampsiteMapView(
                 Circle(
                     center = center,
                     radius = radiusKm * 1000.0,   // the map wants metres
-                    fillColor = PineconePurple.copy(alpha = 0.12f),
-                    strokeColor = PineconePurple,
+                    fillColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    strokeColor = MaterialTheme.colorScheme.primary,
                     strokeWidth = 4f
                 )
 

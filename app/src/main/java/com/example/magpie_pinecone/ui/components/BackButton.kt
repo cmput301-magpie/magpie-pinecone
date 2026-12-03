@@ -8,12 +8,11 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
-import com.example.magpie_pinecone.ui.theme.PineconePurple
 
 /*
  * BackButton.kt contains all relevant functions for a back button used in the app.
@@ -29,14 +28,14 @@ fun BackButton(modifier: Modifier = Modifier, onBack: () -> Unit) {
         modifier = modifier.size(50.dp),
         onClick = { onBack() },
         colors = IconButtonDefaults.iconButtonColors(
-            containerColor = PineconePurple,
-            contentColor = Color.White
+            containerColor = MaterialTheme.colorScheme.primary,
+            contentColor = MaterialTheme.colorScheme.onPrimary
         )
     ) {
         Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
             contentDescription = "Back Button",
-            tint = Color.White
+            tint = MaterialTheme.colorScheme.onPrimary
         )
     }
 }

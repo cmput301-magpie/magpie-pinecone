@@ -9,6 +9,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,7 +21,6 @@ import coil3.compose.AsyncImage
 import com.example.magpie_pinecone.R
 import com.example.magpie_pinecone.backend.sharedDataClasses.ImageData
 import com.example.magpie_pinecone.backend.sharedDataClasses.getImageAspectRatio
-import com.example.magpie_pinecone.ui.theme.PillPurple
 
 @Composable
 fun ProfileImage(
@@ -70,14 +70,14 @@ fun ProfileImage(
             Icon(
                 painter = painterResource(R.drawable.outline_add_24),
                 contentDescription = "Add image",
-                tint = PillPurple,
+                tint = MaterialTheme.colorScheme.secondary,
                 modifier = modifier
             )
         } else {
             Icon(
                 imageVector = Icons.Outlined.Person,
                 contentDescription = "Profile",
-                tint = PillPurple,
+                tint = MaterialTheme.colorScheme.secondary,
                 modifier = modifier
             )
         }

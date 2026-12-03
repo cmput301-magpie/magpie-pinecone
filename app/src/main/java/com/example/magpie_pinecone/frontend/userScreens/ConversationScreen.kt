@@ -30,14 +30,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.example.magpie_pinecone.backend.messageClasses.Message
 import com.example.magpie_pinecone.ui.components.PineconeTextField
 import com.example.magpie_pinecone.ui.components.PineconeTopBar
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
-import com.example.magpie_pinecone.ui.theme.PineconePurple
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -177,11 +175,11 @@ private fun MessageBubble(
         Text(
             text = message.text,
             style = MaterialTheme.typography.bodyMedium,
-            color = if (isMine) Color.White else MaterialTheme.colorScheme.onSurfaceVariant,
+            color = if (isMine) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier
                 .widthIn(max = 280.dp)   // Long messages wrap instead of filling the whole row
                 .background(
-                    color = if (isMine) PineconePurple else MaterialTheme.colorScheme.surfaceVariant,
+                    color = if (isMine) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
                     shape = RoundedCornerShape(16.dp)
                 )
                 .padding(

@@ -4,6 +4,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -12,7 +13,6 @@ import com.example.magpie_pinecone.backend.campsiteClasses.Campsite
 import com.example.magpie_pinecone.frontend.entrantScreens.CampsiteDetailsLayout
 import com.example.magpie_pinecone.ui.components.PillButton
 import com.example.magpie_pinecone.ui.theme.MagpiepineconeTheme
-import com.example.magpie_pinecone.ui.theme.PineconePurple
 
 /*
  * ViewCampsiteScreen.kt contains all relevant functions for displaying a preview of the owner's campsite.
@@ -49,7 +49,7 @@ fun ViewCampsiteScreen(
             text = "Edit Campsite",
             onClick = onEdit,
             icon = Icons.Filled.Edit,
-            containerColor = PineconePurple,
+            containerColor = MaterialTheme.colorScheme.primary,
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp)
