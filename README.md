@@ -26,12 +26,6 @@ The app uses Google Maps. To run it with working maps on your system:
    MAPS_API_KEY=your_key_here
    ```
    `local.properties` is in `.gitignore`, so the key is never pushed.
-3. Get your debug SHA-1 by running this in the Android Studio terminal:
-   ```
-   ./gradlew signingReport
-   ```
-   Copy the `SHA1` line under `Variant: debug` and send it to Rakshit so it can be added to the key.
-4. Sync Gradle (File → Sync Project with Gradle Files), then run the app. Key changes can take up to 5 minutes to apply.
 
 Do not paste the real key into `AndroidManifest.xml`. It must stay as `${MAPS_API_KEY}`.
 
